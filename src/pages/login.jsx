@@ -92,28 +92,13 @@ export default function Login() {
           <div className="w-48 h-48 rounded-full bg-[#BFE0CE]/30 absolute -top-10 -right-10 blur-xl pointer-events-none"></div>
 
           <div className="relative z-10 space-y-3">
-            {/* Truck Icon */}
-            <div className="text-[#064E46] flex items-center justify-center mb-1">
-              <svg
-                className="w-16 h-16"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.8"
-                viewBox="0 0 32 32"
-              >
-                <rect height="15" rx="2" width="17" x="2" y="7"></rect>
-                <path d="M19 12h5.5l3.5 4v6h-9"></path>
-                <circle cx="8" cy="24" r="2.5"></circle>
-                <circle cx="23" cy="24" r="2.5"></circle>
-                <path
-                  d="M10 13c1.5 0 3-1 3-2.5s-1.5-2.5-3-2.5c0 1.5 1 3 2.5 3z"
-                  fill="currentColor"
-                  opacity="0.85"
-                  stroke="none"
-                ></path>
-              </svg>
+            {/* Truck Icon (Master Asset) */}
+            <div className="flex items-center justify-center mb-1">
+              <img
+                src="/truck-icon.png"
+                alt="Sampura Truck"
+                className="w-24 h-auto drop-shadow-xs"
+              />
             </div>
 
             <span className="text-3xl font-extrabold tracking-tight text-[#064E46] block">

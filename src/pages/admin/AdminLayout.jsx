@@ -10,6 +10,7 @@ import {
   Calendar,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
+import SampuraLogo from '../../components/SampuraLogo'
 
 export default function AdminLayout() {
   const { profile } = useOutletContext() || {}
@@ -45,33 +46,7 @@ export default function AdminLayout() {
       <aside className="w-64 bg-[#064E46] text-white flex flex-col justify-between p-6 shrink-0 hidden md:flex">
         <div className="space-y-8">
           {/* Logo Brand */}
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="text-white">
-              <svg
-                className="w-7 h-7"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.9"
-                viewBox="0 0 32 32"
-              >
-                <rect height="15" rx="2" width="17" x="2" y="7"></rect>
-                <path d="M19 12h5.5l3.5 4v6h-9"></path>
-                <circle cx="8" cy="24" r="2.5"></circle>
-                <circle cx="23" cy="24" r="2.5"></circle>
-                <path
-                  d="M10 13c1.5 0 3-1 3-2.5s-1.5-2.5-3-2.5c0 1.5 1 3 2.5 3z"
-                  fill="currentColor"
-                  opacity="0.85"
-                  stroke="none"
-                ></path>
-              </svg>
-            </div>
-            <span className="text-xl font-bold tracking-tight text-white">
-              sampura<span className="text-emerald-400">.</span>
-            </span>
-          </Link>
+          <SampuraLogo variant="white" size="sm" />
 
           {/* Sidebar Nav Items */}
           <nav className="space-y-1.5 text-xs font-semibold">
@@ -191,10 +166,76 @@ export default function AdminLayout() {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-6 sm:p-10">
+        <main className="flex-1 p-4 sm:p-6 lg:p-10 pb-24 md:pb-10">
           <Outlet context={{ profile }} />
         </main>
       </div>
+
+      {/* 3. MOBILE BOTTOM NAVIGATION BAR (Khusus Smartphone / Layar < md) */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[#C7D8CF] px-2 py-2 flex items-center justify-around z-50 shadow-lg">
+        <NavLink
+          to="/admin/dashboard"
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[10px] font-bold transition-colors ${
+              isActive
+                ? 'text-[#064E46] bg-[#DDF2E5]'
+                : 'text-gray-500 hover:text-[#064E46]'
+            }`
+          }
+        >
+          <LayoutDashboard className="w-5 h-5" />
+          <span>Ringkasan</span>
+        </NavLink>
+
+        <NavLink
+          to="/admin/laporan"
+          className={({ isActive }) =>
+            `relative flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[10px] font-bold transition-colors ${
+              isActive
+                ? 'text-[#064E46] bg-[#DDF2E5]'
+                : 'text-gray-500 hover:text-[#064E46]'
+            }`
+          }
+        >
+          <div className="relative">
+            <Mail className="w-5 h-5" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-2 w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
+                {unreadCount}
+              </span>
+            )}
+          </div>
+          <span>Laporan</span>
+        </NavLink>
+
+        <NavLink
+          to="/admin/jadwal"
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[10px] font-bold transition-colors ${
+              isActive
+                ? 'text-[#064E46] bg-[#DDF2E5]'
+                : 'text-gray-500 hover:text-[#064E46]'
+            }`
+          }
+        >
+          <Calendar className="w-5 h-5" />
+          <span>Jadwal</span>
+        </NavLink>
+
+        <NavLink
+          to="/admin/pengaturan"
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-[10px] font-bold transition-colors ${
+              isActive
+                ? 'text-[#064E46] bg-[#DDF2E5]'
+                : 'text-gray-500 hover:text-[#064E46]'
+            }`
+          }
+        >
+          <Settings className="w-5 h-5" />
+          <span>Pengaturan</span>
+        </NavLink>
+      </nav>
     </div>
   )
 }

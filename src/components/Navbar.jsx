@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Menu, X } from 'lucide-react'
+import SampuraLogo from './SampuraLogo'
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
@@ -22,34 +23,7 @@ export default function Navbar() {
     <header className="bg-white border-b border-[#C7D8CF]/60 sticky top-0 z-50">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
         {/* Logo & Brand Name (Sesuai Page 1) */}
-        <Link to="/" className="flex items-center gap-3 group focus:outline-hidden">
-          <div className="text-[#064E46] transition-transform group-hover:scale-105 duration-200">
-            <svg
-              className="w-9 h-9"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1.9"
-              viewBox="0 0 32 32"
-            >
-              {/* Truck body outline with integrated eco-leaf in cargo */}
-              <rect height="15" rx="2" width="17" x="2" y="7"></rect>
-              <path d="M19 12h5.5l3.5 4v6h-9"></path>
-              <circle cx="8" cy="24" r="2.5"></circle>
-              <circle cx="23" cy="24" r="2.5"></circle>
-              <path
-                d="M10 13c1.5 0 3-1 3-2.5s-1.5-2.5-3-2.5c0 1.5 1 3 2.5 3z"
-                fill="currentColor"
-                opacity="0.85"
-                stroke="none"
-              ></path>
-            </svg>
-          </div>
-          <span className="text-2xl font-extrabold tracking-tight text-[#064E46]">
-            sampura<span className="text-[#176B50]">.</span>
-          </span>
-        </Link>
+        <SampuraLogo size="md" />
 
         {/* Center Navigation Links (Sesuai Page 2) */}
         <nav className="hidden md:flex items-center space-x-9 text-[15px] font-semibold text-[#064E46]/85">
