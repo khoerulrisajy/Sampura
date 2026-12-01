@@ -55,7 +55,7 @@ export default function CekStatus() {
         setReport(null)
         setErrorMsg(
           error.message ||
-            'Laporan tidak ditemukan. Periksa kembali nomor laporan Anda.'
+          'Laporan tidak ditemukan. Periksa kembali nomor laporan Anda.'
         )
         return
       }
@@ -156,17 +156,13 @@ export default function CekStatus() {
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DDF2E5] text-[#064E46] text-[11px] font-bold">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Pencarian Privat Berdasarkan Nomor Laporan</span>
+              <span>Pencarian Tertutup Berdasarkan Nomor Laporan</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#064E46] tracking-tight">
               Cek Status Laporan
             </h1>
             <p className="text-xs sm:text-sm text-[#55766B] leading-relaxed">
-              Masukkan nomor laporan Anda (format baru{' '}
-              <span className="font-mono font-semibold text-[#064E46]">LPR-...</span>{' '}
-              maupun nomor lama{' '}
-              <span className="font-mono font-semibold text-[#064E46]">SMP-...</span>
-              ) untuk melihat detail dan perkembangan penanganan laporan.
+              Masukkan nomor laporan Anda untuk melihat detail dan perkembangan penanganan laporan.
             </p>
           </div>
 
@@ -446,11 +442,10 @@ export default function CekStatus() {
                         return (
                           <div key={step} className="relative">
                             <div
-                              className={`absolute -left-[41px] top-0.5 w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-xs ${
-                                completed
-                                  ? 'bg-[#064E46] text-white'
-                                  : 'bg-white border-2 border-gray-300 text-gray-300'
-                              } ${isCurrent ? 'ring-4 ring-[#DDF2E5]' : ''}`}
+                              className={`absolute -left-[41px] top-0.5 w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-xs ${completed
+                                ? 'bg-[#064E46] text-white'
+                                : 'bg-white border-2 border-gray-300 text-gray-300'
+                                } ${isCurrent ? 'ring-4 ring-[#DDF2E5]' : ''}`}
                             >
                               {completed ? (
                                 <Check className="w-3.5 h-3.5 stroke-[3]" />
@@ -460,9 +455,8 @@ export default function CekStatus() {
                             </div>
                             <div>
                               <h4
-                                className={`text-xs font-bold ${
-                                  completed ? 'text-[#064E46]' : 'text-gray-400'
-                                }`}
+                                className={`text-xs font-bold ${completed ? 'text-[#064E46]' : 'text-gray-400'
+                                  }`}
                               >
                                 {step}
                               </h4>
@@ -489,8 +483,8 @@ export default function CekStatus() {
                         {normalizedStatus === 'Selesai'
                           ? 'Laporan Anda telah selesai ditangani. Terima kasih telah menjaga kebersihan lingkungan.'
                           : isRejected
-                          ? 'Silakan periksa alasan penolakan atau kirim laporan baru dengan data lengkap.'
-                          : 'Laporan Anda sedang diproses secara terkoordinasi oleh Admin RW dan petugas terkait.'}
+                            ? 'Silakan periksa alasan penolakan atau kirim laporan baru dengan data lengkap.'
+                            : 'Laporan Anda sedang diproses secara terkoordinasi oleh Admin RW dan petugas terkait.'}
                       </p>
                     </div>
                   </div>
