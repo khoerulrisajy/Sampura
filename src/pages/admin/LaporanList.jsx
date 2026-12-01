@@ -1,13 +1,28 @@
 import React, { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Search, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Search, ChevronRight, XCircle, X, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
+import { formatCategoryName } from '../../lib/categoryUtils'
+import {
+  REPORT_STATUSES,
+  DEFAULT_PUBLIC_NOTES,
+  normalizeStatus,
+  getStatusSelectClasses,
+} from '../../lib/statusUtils'
 
 export default function LaporanList() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialStatus = searchParams.get('status') || ''
+
   const [reports, setReports] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState(initialStatus)
+  const [updatingId, setUpdatingId] = useState(null)
+
+  // Modal penolakan wajib alasan jika Admin memilih Ditolak dari tabel
+  const [rejectTarget, setRejectTarget] = useState(null)
+  const [rejectionReason, setRejectionReason] = useState('')
 
   const fetchReports = async () => {
     setLoading(true)
@@ -39,145 +54,182 @@ export default function LaporanList() {
     fetchReports()
   }, [])
 
-  const handleUpdateStatus = async (reportId, newStatus) => {
+  useEffect(() => {
+    const paramStatus = searchParams.get('status') || ''
+    setStatusFilter(paramStatus)
+  }, [searchParams])
+
+  const handleFilterChange = (nextStatus) => {
+    setStatusFilter(nextStatus)
+    if (nextStatus) {
+      setSearchParams({ status: nextStatus })
+    } else {
+      setSearchParams({})
+    }
+  }
+
+  const executeStatusUpdate = async (reportId, newStatus, reason = null) => {
+    setUpdatingId(reportId)
     try {
-      const { error } = await supabase
-        .from('reports')
-        .update({ status: newStatus })
-        .eq('id', reportId)
+      const { error } = await supabase.rpc('admin_update_report_status', {
+        p_report_id: reportId,
+        p_new_status: newStatus,
+        p_public_note:
+          newStatus === 'Ditolak'
+            ? `Laporan ditolak oleh Admin RW: ${reason}`
+            : DEFAULT_PUBLIC_NOTES[newStatus] || null,
+        p_internal_note: `Status diperbarui menjadi ${newStatus} melalui tabel Laporan Masuk.`,
+        p_rejection_reason: reason,
+      })
 
       if (error) throw error
 
       setReports((prev) =>
         prev.map((r) => (r.id === reportId ? { ...r, status: newStatus } : r))
       )
+      setRejectTarget(null)
+      setRejectionReason('')
     } catch (err) {
       console.error(err)
-      alert('Gagal memperbarui status.')
+      alert(err.message || 'Gagal memperbarui status laporan.')
+    } finally {
+      setUpdatingId(null)
     }
   }
 
-  const filteredReports = reports.filter((r) => {
-    const matchesSearch =
-      r.report_number?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.address?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.categories?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.title?.toLowerCase().includes(searchQuery.toLowerCase())
+  const handleStatusSelectChange = (report, newStatus) => {
+    const currentNormalized = normalizeStatus(report.status)
+    if (newStatus === currentNormalized) return
 
-    let matchesStatus = true
-    if (statusFilter === 'Selesai') {
-      matchesStatus = r.status === 'Selesai'
-    } else if (statusFilter === 'Diproses') {
-      matchesStatus = r.status === 'Dalam Penanganan' || r.status === 'Diteruskan ke Pemerintah'
-    } else if (statusFilter === 'Menunggu') {
-      matchesStatus = r.status === 'Menunggu Verifikasi'
-    } else if (statusFilter === 'Ditolak') {
-      matchesStatus = r.status === 'Ditolak'
+    if (newStatus === 'Ditolak') {
+      setRejectTarget(report)
+      setRejectionReason('')
+      return
     }
+
+    executeStatusUpdate(report.id, newStatus)
+  }
+
+  const handleRejectConfirm = (e) => {
+    e.preventDefault()
+    if (!rejectionReason.trim()) {
+      alert('Alasan penolakan wajib diisi!')
+      return
+    }
+    if (rejectTarget) {
+      executeStatusUpdate(rejectTarget.id, 'Ditolak', rejectionReason.trim())
+    }
+  }
+
+  const countByStatus = (targetStatus) =>
+    reports.filter((r) => normalizeStatus(r.status) === targetStatus).length
+
+  const filteredReports = reports.filter((r) => {
+    const categoryLabel = formatCategoryName(r.categories?.name)
+    const normalized = normalizeStatus(r.status)
+    const query = searchQuery.trim().toLowerCase()
+
+    const matchesSearch =
+      !query ||
+      r.report_number?.toLowerCase().includes(query) ||
+      r.address?.toLowerCase().includes(query) ||
+      categoryLabel.toLowerCase().includes(query) ||
+      r.title?.toLowerCase().includes(query)
+
+    const matchesStatus = !statusFilter || normalized === statusFilter
 
     return matchesSearch && matchesStatus
   })
 
   const formatDate = (dateString) => {
-    if (!dateString) return '27/07/2026'
+    if (!dateString) return '-'
     const d = new Date(dateString)
-    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`
+    return `${String(d.getDate()).padStart(2, '0')}/${String(
+      d.getMonth() + 1
+    ).padStart(2, '0')}/${d.getFullYear()}`
   }
 
   return (
     <div className="space-y-6 max-w-6xl">
-      {/* Title & Subtitle (Sesuai Page 8) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[#064E46] tracking-tight">Laporan Masuk</h1>
-          <p className="text-xs text-gray-500 mt-1">
-            Kelola laporan sampah yang masuk dari masyarakat.
-          </p>
-        </div>
-
-        {/* Quick Summary Pill Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-          <button
-            type="button"
-            onClick={() => setStatusFilter('')}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-              statusFilter === ''
-                ? 'bg-[#064E46] text-white shadow-2xs'
-                : 'bg-white border border-[#C7D8CF] text-gray-600 hover:bg-gray-50'
-            }`}
-          >
-            Semua ({reports.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('Menunggu')}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-              statusFilter === 'Menunggu'
-                ? 'bg-amber-600 text-white shadow-2xs'
-                : 'bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100'
-            }`}
-          >
-            Menunggu ({reports.filter((r) => r.status === 'Menunggu Verifikasi').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('Diproses')}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-              statusFilter === 'Diproses'
-                ? 'bg-blue-600 text-white shadow-2xs'
-                : 'bg-blue-50 border border-blue-200 text-blue-800 hover:bg-blue-100'
-            }`}
-          >
-            Diproses ({reports.filter((r) => r.status === 'Dalam Penanganan' || r.status === 'Diteruskan ke Pemerintah').length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatusFilter('Selesai')}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-              statusFilter === 'Selesai'
-                ? 'bg-emerald-700 text-white shadow-2xs'
-                : 'bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100'
-            }`}
-          >
-            Selesai ({reports.filter((r) => r.status === 'Selesai').length})
-          </button>
-        </div>
+      {/* Title & Subtitle */}
+      <div>
+        <h1 className="text-2xl font-bold text-[#064E46] tracking-tight">
+          Laporan Masuk
+        </h1>
+        <p className="text-xs text-gray-500 mt-1">
+          Kelola laporan sampah masyarakat sesuai alur status resmi: Menunggu → Diverifikasi → Diteruskan → Dalam Penanganan → Selesai.
+        </p>
       </div>
 
-      {/* Filter and Search Bar (Sesuai Page 8) */}
+      {/* Quick Summary Pill Tabs (Konsisten 6 Status Standar) */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => handleFilterChange('')}
+          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+            statusFilter === ''
+              ? 'bg-[#064E46] text-white shadow-2xs'
+              : 'bg-white border border-[#C7D8CF] text-gray-600 hover:bg-gray-50'
+          }`}
+        >
+          Semua Laporan ({reports.length})
+        </button>
+
+        {REPORT_STATUSES.map((st) => {
+          const active = statusFilter === st
+          const count = countByStatus(st)
+          return (
+            <button
+              key={st}
+              type="button"
+              onClick={() => handleFilterChange(st)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
+                active
+                  ? 'bg-[#064E46] text-white border-[#064E46] shadow-2xs'
+                  : 'bg-white border-[#C7D8CF] text-gray-700 hover:bg-[#F5F9F7]'
+              }`}
+            >
+              {st} ({count})
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center gap-3">
-        {/* Search */}
         <div className="relative flex-1 w-full">
           <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Cari nomor laporan, lokasi, atau jenis sampah..."
+            placeholder="Cari nomor laporan (LPR/SMP), lokasi, atau jenis sampah..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white border border-[#C7D8CF] text-xs text-gray-800 placeholder:text-gray-400 focus:outline-hidden focus:ring-2 focus:ring-[#064E46]"
           />
         </div>
 
-        {/* Dropdown Status */}
-        <div className="w-full sm:w-48">
+        <div className="w-full sm:w-52">
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => handleFilterChange(e.target.value)}
             className="w-full px-4 py-2.5 rounded-full bg-white border border-[#C7D8CF] text-xs font-semibold text-gray-700 focus:outline-hidden focus:ring-2 focus:ring-[#064E46]"
           >
             <option value="">Semua Status</option>
-            <option value="Selesai">Selesai</option>
-            <option value="Diproses">Diproses</option>
-            <option value="Menunggu">Menunggu</option>
-            <option value="Ditolak">Ditolak</option>
+            {REPORT_STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
           </select>
         </div>
       </div>
 
-      {/* Table Container (Sesuai Page 8) */}
+      {/* Table Container */}
       <div className="bg-white rounded-2xl border border-[#C7D8CF]/80 overflow-hidden shadow-xs">
         {loading ? (
-          <div className="py-16 text-center text-xs text-gray-400">Memuat data laporan masuk...</div>
+          <div className="py-16 text-center text-xs text-gray-400">
+            Memuat data laporan masuk...
+          </div>
         ) : filteredReports.length === 0 ? (
           <div className="py-16 text-center text-xs text-gray-500">
             Tidak ada laporan yang sesuai kriteria pencarian.
@@ -199,36 +251,48 @@ export default function LaporanList() {
               <tbody className="divide-y divide-[#C7D8CF]/40 text-gray-700 font-medium">
                 {filteredReports.map((r, i) => {
                   const num = i + 1
-                  const code = r.report_number || `LPR-00${num}`
-                  const jenis = r.categories?.name || 'Campuran'
-                  const lokasi = r.address || 'Perum. Taman Sari Blok F5 No. 4'
+                  const currentStatus = normalizeStatus(r.status)
+                  const jenis = formatCategoryName(r.categories?.name)
+                  const lokasi = r.address || '-'
                   const tanggal = formatDate(r.created_at)
 
                   return (
-                    <tr key={r.id || i} className="hover:bg-gray-50/70 transition-colors">
-                      <td className="py-3.5 px-4 text-center text-gray-500">{num}</td>
-                      <td className="py-3.5 px-4 font-bold text-gray-900 whitespace-nowrap">
+                    <tr
+                      key={r.id}
+                      className="hover:bg-gray-50/70 transition-colors"
+                    >
+                      <td className="py-3.5 px-4 text-center text-gray-500">
+                        {num}
+                      </td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-gray-900 whitespace-nowrap">
                         <Link
                           to={`/admin/laporan/${r.id}`}
                           className="hover:text-[#064E46] hover:underline"
                         >
-                          {code}
+                          {r.report_number}
                         </Link>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">{jenis}</td>
                       <td className="py-3.5 px-4 max-w-xs truncate">{lokasi}</td>
-                      <td className="py-3.5 px-4 text-gray-500 whitespace-nowrap">{tanggal}</td>
+                      <td className="py-3.5 px-4 text-gray-500 whitespace-nowrap">
+                        {tanggal}
+                      </td>
                       <td className="py-3.5 px-4 text-center whitespace-nowrap">
                         <select
-                          value={r.status}
-                          onChange={(e) => handleUpdateStatus(r.id, e.target.value)}
-                          className="px-3 py-1 rounded-full text-xs font-semibold bg-[#FEE2E2]/70 text-red-700 border border-red-200 focus:outline-hidden cursor-pointer"
+                          value={currentStatus}
+                          disabled={updatingId === r.id}
+                          onChange={(e) =>
+                            handleStatusSelectChange(r, e.target.value)
+                          }
+                          className={`px-3 py-1 rounded-full text-xs font-semibold border focus:outline-hidden cursor-pointer ${getStatusSelectClasses(
+                            currentStatus
+                          )} ${updatingId === r.id ? 'opacity-60' : ''}`}
                         >
-                          <option value="Selesai">Selesai</option>
-                          <option value="Dalam Penanganan">Dalam Penanganan</option>
-                          <option value="Diteruskan ke Pemerintah">Diteruskan</option>
-                          <option value="Menunggu Verifikasi">Menunggu</option>
-                          <option value="Ditolak">Ditolak</option>
+                          {REPORT_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
                         </select>
                       </td>
                       <td className="py-3.5 px-4 text-center whitespace-nowrap">
@@ -249,12 +313,62 @@ export default function LaporanList() {
         )}
       </div>
 
-      {/* Pagination */}
-      <div className="flex justify-end pt-2">
-        <button className="w-8 h-8 rounded-lg border border-[#C7D8CF] bg-white text-gray-600 flex items-center justify-center hover:bg-gray-50 shadow-2xs">
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
+      {/* Modal Alasan Penolakan (Jika Admin memilih Ditolak dari tabel) */}
+      {rejectTarget && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <h3 className="font-bold text-base text-red-700 flex items-center gap-2">
+                <XCircle className="w-5 h-5" />
+                <span>Tolak Laporan ({rejectTarget.report_number})</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRejectTarget(null)}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRejectConfirm} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase mb-1.5">
+                  Alasan Penolakan (Wajib Diisi)
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={rejectionReason}
+                  onChange={(e) => setRejectionReason(e.target.value)}
+                  placeholder="Jelaskan alasan mengapa laporan ini ditolak (akan tampil ke masyarakat di halaman Cek Status)..."
+                  className="w-full p-3 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:ring-2 focus:ring-red-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setRejectTarget(null)}
+                  className="px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-full cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={updatingId === rejectTarget.id}
+                  className="px-5 py-2.5 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-full shadow-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {updatingId === rejectTarget.id && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  )}
+                  <span>Konfirmasi Tolak</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

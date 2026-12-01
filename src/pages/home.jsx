@@ -1,6 +1,14 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { PlusCircle, Search, Calendar, ArrowRight } from 'lucide-react'
+import {
+  PlusCircle,
+  Search,
+  Calendar,
+  ArrowRight,
+  ClipboardPenLine,
+  Eye,
+  UsersRound,
+} from 'lucide-react'
 
 export default function Home() {
   return (
@@ -47,11 +55,11 @@ export default function Home() {
             </div>
 
             {/* Hero Image */}
-            <div className="relative w-full min-h-[300px] lg:min-h-full overflow-hidden">
+            <div className="relative w-full h-[300px] sm:h-[360px] lg:h-auto lg:min-h-full overflow-hidden">
               <img
-                alt="Taman kota hijau yang bersih dan asri dengan tempat sampah dan pemandangan gedung bertingkat"
-                className="w-full h-full object-cover object-center"
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuDzAGI4BsbHcZ_Qf0KtURvAKmSqkhs--amdxfihjC5EnarvqAcZAP1kHbHZcXuhdSloC1bXBa1kYAPXc6L4GVrqZT1Nptz3S1SGjiBv2JCQkLUwA3mzxWJf-KrUMf7ZFcn10vsmMIld-avTMXy2EP0ckBM_es9012e0r8fQYwIQ7XrLF66Lnpj83b3N7Mr4v7xnYKvcESyAqfbWYaRa1m-COSjysE2SVuubTJMExf5jXMwQzFODmM-vbg"
+                alt="Tempat sampah pilah warna-warni di taman kota yang bersih dan asri"
+                className="w-full h-full lg:absolute lg:inset-0 object-cover object-left"
+                src="/beranda-hero.jpg"
               />
             </div>
           </div>
@@ -66,13 +74,7 @@ export default function Home() {
             {/* Value 1: Mudah */}
             <div className="flex flex-col items-center text-center px-6 py-4 md:py-2">
               <div className="w-12 h-12 rounded-full bg-[#DDF2E5]/60 flex items-center justify-center text-[#064E46] mb-3.5">
-                <svg className="w-6 h-6 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  ></path>
-                </svg>
+                <ClipboardPenLine className="w-6 h-6" strokeWidth={1.75} />
               </div>
               <h3 className="text-base font-bold text-[#064E46] tracking-wide mb-1">Mudah</h3>
               <p className="text-xs text-[#55766B] leading-relaxed font-normal">
@@ -83,14 +85,7 @@ export default function Home() {
             {/* Value 2: Transparan */}
             <div className="flex flex-col items-center text-center px-6 py-4 md:py-2">
               <div className="w-12 h-12 rounded-full bg-[#DDF2E5]/60 flex items-center justify-center text-[#064E46] mb-3.5">
-                <svg className="w-6 h-6 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.964-7.178z"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  ></path>
-                  <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" strokeLinecap="round" strokeLinejoin="round"></path>
-                </svg>
+                <Eye className="w-6 h-6" strokeWidth={1.75} />
               </div>
               <h3 className="text-base font-bold text-[#064E46] tracking-wide mb-1">Transparan</h3>
               <p className="text-xs text-[#55766B] leading-relaxed font-normal">
@@ -101,13 +96,7 @@ export default function Home() {
             {/* Value 3: Terkoordinasi */}
             <div className="flex flex-col items-center text-center px-6 py-4 md:py-2">
               <div className="w-12 h-12 rounded-full bg-[#DDF2E5]/60 flex items-center justify-center text-[#064E46] mb-3.5">
-                <svg className="w-6 h-6 stroke-[1.75]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.001M15 11.25a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 00-3.214-2.046M6 18.72a9.094 9.094 0 01-3.741-.479 3 3 0 014.682-2.72m-.94 3.198l-.001.001M9 11.25a3 3 0 10-6 0 3 3 0 006 0zm-3 3a2.25 2.25 0 013.214-2.046m0 0a5.97 5.97 0 013.786-1.326m-3.786 1.326a5.97 5.97 0 00-3.786-1.326"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  ></path>
-                </svg>
+                <UsersRound className="w-6 h-6" strokeWidth={1.75} />
               </div>
               <h3 className="text-base font-bold text-[#064E46] tracking-wide mb-1">Terkoordinasi</h3>
               <p className="text-xs text-[#55766B] leading-relaxed font-normal">
@@ -204,7 +193,7 @@ export default function Home() {
                   to="/cek-status"
                   className="px-4 py-1 bg-[#6FB493] hover:bg-[#5a9c7c] text-white font-bold text-xs rounded-full mb-3 shadow-xs transition-colors"
                 >
-                  SMP-20261114-3674
+                  LPR-20261201-3674
                 </Link>
                 <p className="text-[9px] text-gray-500 leading-normal max-w-[200px]">
                   Anda dapat memantau status laporan melalui menu{' '}

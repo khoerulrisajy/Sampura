@@ -13,6 +13,7 @@ import {
   XCircle,
   PlayCircle,
   CheckCircle2,
+  ShieldCheck,
   AlertTriangle,
   ExternalLink,
   MessageCircle,
@@ -23,6 +24,12 @@ import {
   Share2,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
+import { formatCategoryName } from '../../lib/categoryUtils'
+import {
+  REPORT_STATUSES,
+  DEFAULT_PUBLIC_NOTES,
+  normalizeStatus,
+} from '../../lib/statusUtils'
 import StatusBadge from '../../components/StatusBadge'
 import MapViewer from '../../components/MapViewer'
 
@@ -41,6 +48,7 @@ export default function LaporanDetail() {
   const [showRejectModal, setShowRejectModal] = useState(false)
   const [rejectionReason, setRejectionReason] = useState('')
 
+  const [showVerifyModal, setShowVerifyModal] = useState(false)
   const [showForwardModal, setShowForwardModal] = useState(false)
   const [showUpdateModal, setShowUpdateModal] = useState(false)
 
@@ -140,7 +148,7 @@ export default function LaporanDetail() {
 ----------------------------------------
 *No. Laporan:* ${report.report_number}
 *Wilayah:* ${report.rt_areas?.rt_number} (${report.rt_areas?.area_name})
-*Kategori:* ${report.categories?.name}
+*Kategori:* ${formatCategoryName(report.categories?.name)}
 *Judul:* ${report.title}
 
 *Patokan Alamat:*
@@ -163,14 +171,43 @@ _Laporan ini telah diverifikasi oleh Admin RW 05 Batam Nirwana dan diteruskan un
     window.open(waUrl, '_blank')
   }
 
-  // Konfirmasi Status Diteruskan
+  // Aksi 2: Verifikasi Laporan (Menunggu -> Diverifikasi)
+  const handleVerifySubmit = async (e) => {
+    e.preventDefault()
+    setIsProcessing(true)
+    try {
+      const { error } = await supabase.rpc('admin_update_report_status', {
+        p_report_id: id,
+        p_new_status: 'Diverifikasi',
+        p_public_note:
+          publicNote.trim() || DEFAULT_PUBLIC_NOTES.Diverifikasi,
+        p_internal_note:
+          internalNote.trim() ||
+          `Laporan diverifikasi valid oleh ${profile?.full_name || 'Admin RW'}.`,
+      })
+
+      if (error) throw error
+
+      setShowVerifyModal(false)
+      setPublicNote('')
+      setInternalNote('')
+      fetchDetail()
+    } catch (err) {
+      console.error('Verify error:', err)
+      alert(err.message || 'Gagal memverifikasi laporan.')
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  // Konfirmasi Status Diteruskan (Diverifikasi -> Diteruskan)
   const handleConfirmForwarded = async () => {
     setIsProcessing(true)
     try {
       const { error } = await supabase.rpc('admin_update_report_status', {
         p_report_id: id,
-        p_new_status: 'Diteruskan ke Pemerintah',
-        p_public_note: 'Laporan valid telah diverifikasi Admin RW dan diteruskan resmi ke pihak kebersihan pemerintah via WhatsApp.',
+        p_new_status: 'Diteruskan',
+        p_public_note: DEFAULT_PUBLIC_NOTES.Diteruskan,
         p_internal_note: `Diteruskan via WhatsApp oleh ${profile?.full_name || 'Admin RW'}.`,
       })
 
@@ -186,27 +223,39 @@ _Laporan ini telah diverifikasi oleh Admin RW 05 Batam Nirwana dan diteruskan un
     }
   }
 
-  // Aksi 3: Pembaruan Status Lanjutan (Dalam Penanganan / Selesai)
+  // Aksi 3: Pembaruan Status (Mendukung seluruh 6 status standar)
   const handleUpdateStatusSubmit = async (e) => {
     e.preventDefault()
+
+    if (newStatus === 'Ditolak' && !rejectionReason.trim()) {
+      alert('Alasan penolakan wajib diisi!')
+      return
+    }
+
     setIsProcessing(true)
 
     try {
       const defaultPublicNote =
-        newStatus === 'Dalam Penanganan'
-          ? 'Pemerintah/dinas kebersihan telah mengonfirmasi bahwa masalah sampah ini sedang ditangani di lapangan.'
-          : 'Pemerintah/petugas kebersihan telah mengonfirmasi bahwa masalah sampah ini telah selesai dibersihkan.'
+        newStatus === 'Ditolak'
+          ? `Laporan ditolak oleh Admin RW: ${rejectionReason.trim()}`
+          : DEFAULT_PUBLIC_NOTES[newStatus] ||
+            'Status penanganan laporan telah diperbarui oleh Admin RW.'
 
       const { error } = await supabase.rpc('admin_update_report_status', {
         p_report_id: id,
         p_new_status: newStatus,
         p_public_note: publicNote.trim() || defaultPublicNote,
         p_internal_note: internalNote.trim() || null,
+        p_rejection_reason:
+          newStatus === 'Ditolak' ? rejectionReason.trim() : null,
       })
 
       if (error) throw error
 
       setShowUpdateModal(false)
+      setPublicNote('')
+      setInternalNote('')
+      setRejectionReason('')
       fetchDetail()
     } catch (err) {
       console.error('Update status error:', err)
@@ -253,6 +302,8 @@ _Laporan ini telah diverifikasi oleh Admin RW 05 Batam Nirwana dan diteruskan un
     )
   }
 
+  const currentStatus = normalizeStatus(report.status)
+
   return (
     <div className="space-y-6 max-w-5xl">
       {/* Top Action Back Bar */}
@@ -267,43 +318,60 @@ _Laporan ini telah diverifikasi oleh Admin RW 05 Batam Nirwana dan diteruskan un
 
         {/* Action Buttons Toolbar */}
         <div className="flex flex-wrap items-center gap-2">
-          {report.status === 'Menunggu Verifikasi' && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowRejectModal(true)}
-                className="inline-flex items-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer"
-              >
-                <XCircle className="w-4 h-4" />
-                <span>Tolak Laporan</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowForwardModal(true)}
-                className="inline-flex items-center gap-1.5 bg-[#064E46] hover:bg-[#0B594E] text-white px-5 py-2.5 rounded-full text-xs font-bold shadow-xs transition-all cursor-pointer"
-              >
-                <Send className="w-4 h-4" />
-                <span>Teruskan ke WhatsApp Pemerintah</span>
-              </button>
-            </>
-          )}
-
-          {report.status !== 'Ditolak' && report.status !== 'Menunggu Verifikasi' && (
+          {currentStatus !== 'Ditolak' && (
             <button
               type="button"
               onClick={() => {
-                setNewStatus(report.status === 'Diteruskan ke Pemerintah' ? 'Dalam Penanganan' : 'Selesai')
-                setPublicNote('')
-                setInternalNote('')
-                setShowUpdateModal(true)
+                setRejectionReason(report.rejection_reason || '')
+                setShowRejectModal(true)
               }}
-              className="inline-flex items-center gap-1.5 bg-[#064E46] hover:bg-[#0B594E] text-white px-5 py-2.5 rounded-full text-xs font-bold shadow-xs transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-4 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer"
             >
-              <Clock className="w-4 h-4" />
-              <span>Perbarui Status Penanganan</span>
+              <XCircle className="w-4 h-4" />
+              <span>Tolak Laporan</span>
             </button>
           )}
+
+          {currentStatus === 'Menunggu' && (
+            <button
+              type="button"
+              onClick={() => {
+                setPublicNote('')
+                setInternalNote('')
+                setShowVerifyModal(true)
+              }}
+              className="inline-flex items-center gap-1.5 bg-teal-700 hover:bg-teal-800 text-white px-4 py-2 rounded-full text-xs font-bold shadow-xs transition-all cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>Verifikasi Laporan</span>
+            </button>
+          )}
+
+          {currentStatus === 'Diverifikasi' && (
+            <button
+              type="button"
+              onClick={() => setShowForwardModal(true)}
+              className="inline-flex items-center gap-1.5 bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-full text-xs font-bold shadow-xs transition-all cursor-pointer"
+            >
+              <Send className="w-4 h-4" />
+              <span>Teruskan ke WhatsApp Pemerintah</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setNewStatus(currentStatus)
+              setRejectionReason(report.rejection_reason || '')
+              setPublicNote('')
+              setInternalNote('')
+              setShowUpdateModal(true)
+            }}
+            className="inline-flex items-center gap-1.5 bg-[#064E46] hover:bg-[#0B594E] text-white px-5 py-2.5 rounded-full text-xs font-bold shadow-xs transition-all cursor-pointer"
+          >
+            <Clock className="w-4 h-4" />
+            <span>Perbarui Status Laporan</span>
+          </button>
         </div>
       </div>
 
@@ -320,7 +388,7 @@ _Laporan ini telah diverifikasi oleh Admin RW 05 Batam Nirwana dan diteruskan un
             </span>
             <span className="text-xs text-gray-300">•</span>
             <span className="text-xs text-gray-500 font-medium">
-              {report.categories?.name}
+              {formatCategoryName(report.categories?.name)}
             </span>
           </div>
           <h1 className="text-2xl font-extrabold text-[#064E46]">{report.title}</h1>
@@ -479,8 +547,16 @@ _Laporan ini telah diverifikasi oleh Admin RW 05 Batam Nirwana dan diteruskan un
               </div>
 
               <div className="bg-gray-50/80 p-4 rounded-xl border border-gray-200/80 space-y-2">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <StatusBadge status={hist.new_status} size="sm" />
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {hist.old_status && (
+                      <>
+                        <StatusBadge status={hist.old_status} size="sm" />
+                        <span className="text-xs text-gray-400 font-bold">→</span>
+                      </>
+                    )}
+                    <StatusBadge status={hist.new_status} size="sm" />
+                  </div>
                   <span className="text-xs text-gray-400">
                     {formatDate(hist.created_at)}
                   </span>
@@ -571,6 +647,83 @@ _Laporan ini telah diverifikasi oleh Admin RW 05 Batam Nirwana dan diteruskan un
         </div>
       )}
 
+      {/* Modal 1B: Verifikasi Laporan (Menunggu -> Diverifikasi) */}
+      {showVerifyModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <h3 className="font-bold text-lg flex items-center gap-2 text-[#064E46]">
+                <ShieldCheck className="w-5 h-5" />
+                <span>Verifikasi Laporan Valid</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowVerifyModal(false)}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Status laporan akan berubah dari <strong>Menunggu</strong> menjadi{' '}
+              <strong>Diverifikasi</strong>. Setelah diverifikasi, Anda dapat meneruskannya ke petugas atau pemerintah terkait.
+            </p>
+
+            <form onSubmit={handleVerifySubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase mb-1">
+                  Catatan Publik (Tampil ke Warga)
+                </label>
+                <textarea
+                  rows={2}
+                  value={publicNote}
+                  onChange={(e) => setPublicNote(e.target.value)}
+                  placeholder={DEFAULT_PUBLIC_NOTES.Diverifikasi}
+                  className="w-full p-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:ring-2 focus:ring-[#064E46]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 uppercase mb-1 flex items-center gap-1">
+                  <Lock className="w-3 h-3 text-amber-600" />
+                  <span>Catatan Internal (Khusus Admin RW)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={internalNote}
+                  onChange={(e) => setInternalNote(e.target.value)}
+                  placeholder="Catatan koordinasi internal (tidak terlihat oleh masyarakat)..."
+                  className="w-full p-2.5 rounded-xl border border-gray-300 text-xs focus:outline-hidden focus:ring-2 focus:ring-[#064E46]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowVerifyModal(false)}
+                  className="px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-full cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isProcessing}
+                  className="px-6 py-2.5 text-xs font-bold bg-[#064E46] hover:bg-[#0B594E] text-white rounded-full shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  {isProcessing ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="w-4 h-4" />
+                  )}
+                  <span>Simpan Verifikasi</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Modal 2: Teruskan ke WhatsApp Pemerintah */}
       {showForwardModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -644,10 +797,29 @@ _Laporan ini telah diverifikasi oleh Admin RW 05 Batam Nirwana dan diteruskan un
                   onChange={(e) => setNewStatus(e.target.value)}
                   className="w-full p-2.5 rounded-xl border border-gray-300 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#064E46]"
                 >
-                  <option value="Dalam Penanganan">Dalam Penanganan (Pemerintah sedang bertindak)</option>
-                  <option value="Selesai">Selesai (Sampah telah bersih tuntas)</option>
+                  {REPORT_STATUSES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
                 </select>
               </div>
+
+              {newStatus === 'Ditolak' && (
+                <div>
+                  <label className="block text-xs font-bold text-red-700 uppercase mb-1">
+                    Alasan Penolakan <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={rejectionReason}
+                    onChange={(e) => setRejectionReason(e.target.value)}
+                    placeholder="Wajib diisi: jelaskan alasan penolakan (tampil ke warga di Cek Status)..."
+                    className="w-full p-2.5 rounded-xl border border-red-300 text-xs focus:outline-hidden focus:ring-2 focus:ring-red-500"
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-gray-700 uppercase mb-1">

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import {
   Clock,
+  ShieldCheck,
   XCircle,
   Send,
   PlayCircle,
@@ -13,6 +14,8 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { supabase } from '../../lib/supabaseClient'
+import { formatCategoryName } from '../../lib/categoryUtils'
+import { normalizeStatus } from '../../lib/statusUtils'
 import StatusBadge from '../../components/StatusBadge'
 
 export default function AdminDashboard() {
@@ -21,17 +24,17 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState({
     total: 0,
     menunggu: 0,
-    ditolak: 0,
+    diverifikasi: 0,
     diteruskan: 0,
     penanganan: 0,
     selesai: 0,
+    ditolak: 0,
   })
   const [recentReports, setRecentReports] = useState([])
 
   const fetchDashboardData = async () => {
     setLoading(true)
     try {
-      // Ambil seluruh data reports untuk kalkulasi statistik
       const { data, error } = await supabase
         .from('reports')
         .select(`
@@ -48,16 +51,27 @@ export default function AdminDashboard() {
       if (error) throw error
 
       const all = data || []
-      setStats({
+      const counts = {
         total: all.length,
-        menunggu: all.filter((r) => r.status === 'Menunggu Verifikasi').length,
-        ditolak: all.filter((r) => r.status === 'Ditolak').length,
-        diteruskan: all.filter((r) => r.status === 'Diteruskan ke Pemerintah').length,
-        penanganan: all.filter((r) => r.status === 'Dalam Penanganan').length,
-        selesai: all.filter((r) => r.status === 'Selesai').length,
-      })
+        menunggu: 0,
+        diverifikasi: 0,
+        diteruskan: 0,
+        penanganan: 0,
+        selesai: 0,
+        ditolak: 0,
+      }
 
-      // Ambil 5 laporan terbaru
+      for (const r of all) {
+        const st = normalizeStatus(r.status)
+        if (st === 'Menunggu') counts.menunggu += 1
+        else if (st === 'Diverifikasi') counts.diverifikasi += 1
+        else if (st === 'Diteruskan') counts.diteruskan += 1
+        else if (st === 'Dalam Penanganan') counts.penanganan += 1
+        else if (st === 'Selesai') counts.selesai += 1
+        else if (st === 'Ditolak') counts.ditolak += 1
+      }
+
+      setStats(counts)
       setRecentReports(all.slice(0, 5))
     } catch (err) {
       console.error('Error fetching admin dashboard stats:', err)
@@ -72,31 +86,38 @@ export default function AdminDashboard() {
 
   const statCards = [
     {
-      label: 'Menunggu Verifikasi',
+      label: 'Menunggu',
       count: stats.menunggu,
-      color: 'bg-amber-50 text-amber-700 border-amber-200',
+      color: 'bg-amber-50 text-amber-800 border-amber-200',
       icon: Clock,
-      filter: 'Menunggu Verifikasi',
+      filter: 'Menunggu',
       urgent: stats.menunggu > 0,
     },
     {
-      label: 'Diteruskan ke Pemerintah',
+      label: 'Diverifikasi',
+      count: stats.diverifikasi,
+      color: 'bg-teal-50 text-teal-800 border-teal-200',
+      icon: ShieldCheck,
+      filter: 'Diverifikasi',
+    },
+    {
+      label: 'Diteruskan',
       count: stats.diteruskan,
-      color: 'bg-blue-50 text-blue-700 border-blue-200',
+      color: 'bg-blue-50 text-blue-800 border-blue-200',
       icon: Send,
-      filter: 'Diteruskan ke Pemerintah',
+      filter: 'Diteruskan',
     },
     {
       label: 'Dalam Penanganan',
       count: stats.penanganan,
-      color: 'bg-purple-50 text-purple-700 border-purple-200',
+      color: 'bg-purple-50 text-purple-800 border-purple-200',
       icon: PlayCircle,
       filter: 'Dalam Penanganan',
     },
     {
       label: 'Selesai',
       count: stats.selesai,
-      color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      color: 'bg-emerald-50 text-emerald-800 border-emerald-200',
       icon: CheckCircle2,
       filter: 'Selesai',
     },
@@ -110,7 +131,7 @@ export default function AdminDashboard() {
   ]
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 max-w-6xl">
       {/* Welcome Banner */}
       <div className="bg-gradient-to-r from-[#064E46] to-[#0B594E] rounded-3xl p-6 sm:p-8 text-white shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -121,7 +142,7 @@ export default function AdminDashboard() {
             Selamat Datang, {profile?.full_name || 'Admin RW'}!
           </h1>
           <p className="text-xs sm:text-sm text-emerald-100/90 mt-1 max-w-xl">
-            Pantau dan verifikasi pengaduan sampah warga sebelum diteruskan ke dinas kebersihan pemerintah.
+            Pantau, verifikasi, dan teruskan pengaduan sampah warga sesuai alur penanganan resmi.
           </p>
         </div>
         <button
@@ -136,39 +157,49 @@ export default function AdminDashboard() {
 
       {/* Urgent Notice if any report needs verification */}
       {stats.menunggu > 0 && (
-        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex items-center justify-between gap-4 animate-pulse">
+        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
             <span className="text-xs sm:text-sm text-amber-900 font-medium">
-              Ada <strong>{stats.menunggu} laporan warga</strong> yang baru masuk dan butuh verifikasi Anda segera.
+              Ada <strong>{stats.menunggu} laporan warga</strong> berstatus{' '}
+              <strong>Menunggu</strong> yang perlu segera Anda periksa dan verifikasi.
             </span>
           </div>
           <Link
-            to="/admin/laporan"
+            to="/admin/laporan?status=Menunggu"
             className="shrink-0 text-xs font-bold text-amber-900 hover:bg-amber-300 bg-amber-200 px-4 py-1.5 rounded-full transition-colors"
           >
-            Lihat Laporan
+            Periksa Laporan
           </Link>
         </div>
       )}
 
-      {/* Stat Cards Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        {/* Total Card */}
-        <div className="bg-white border border-[#C7D8CF] rounded-2xl p-4 shadow-2xs col-span-2 sm:col-span-1">
-          <span className="text-xs text-gray-500 font-medium block">Total Pengaduan</span>
-          <span className="text-2xl sm:text-3xl font-black text-[#064E46] mt-1 block">
-            {stats.total}
-          </span>
-          <span className="text-[10px] text-gray-400 mt-1 block">Seluruh laporan se-RW</span>
-        </div>
+      {/* Ringkasan Dashboard: 7 Kartu (Semua Laporan + 6 Status Standar) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5">
+        {/* Semua Laporan */}
+        <Link
+          to="/admin/laporan"
+          className="bg-white border border-[#C7D8CF] rounded-2xl p-4 shadow-2xs hover:shadow-sm transition-all group flex flex-col justify-between col-span-2 sm:col-span-1"
+        >
+          <div className="flex items-center justify-between">
+            <FileText className="w-4 h-4 text-[#064E46]" />
+          </div>
+          <div className="mt-3">
+            <span className="text-2xl sm:text-3xl font-black text-[#064E46] block group-hover:scale-105 transition-transform">
+              {stats.total}
+            </span>
+            <span className="text-xs font-semibold text-[#064E46] block mt-0.5">
+              Semua Laporan
+            </span>
+          </div>
+        </Link>
 
-        {statCards.map((c, i) => {
+        {statCards.map((c) => {
           const Icon = c.icon
           return (
             <Link
-              key={i}
-              to="/admin/laporan"
+              key={c.label}
+              to={`/admin/laporan?status=${encodeURIComponent(c.filter)}`}
               className={`border rounded-2xl p-4 shadow-2xs hover:shadow-sm transition-all group flex flex-col justify-between ${c.color}`}
             >
               <div className="flex items-center justify-between">
@@ -181,7 +212,7 @@ export default function AdminDashboard() {
                 <span className="text-2xl sm:text-3xl font-black block group-hover:scale-105 transition-transform">
                   {c.count}
                 </span>
-                <span className="text-xs font-medium block mt-0.5 line-clamp-1">
+                <span className="text-xs font-semibold block mt-0.5 line-clamp-1">
                   {c.label}
                 </span>
               </div>
@@ -222,20 +253,22 @@ export default function AdminDashboard() {
                 className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/80 px-2 rounded-xl transition-colors"
               >
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-gray-400">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-mono font-bold text-gray-500">
                       {r.report_number}
                     </span>
-                    <span className="text-xs text-gray-400">•</span>
+                    <span className="text-xs text-gray-300">•</span>
                     <span className="text-xs font-semibold text-[#064E46]">
                       {r.rt_areas?.rt_number || 'RT'}
                     </span>
-                    <span className="text-xs text-gray-400">•</span>
+                    <span className="text-xs text-gray-300">•</span>
                     <span className="text-xs text-gray-500">
-                      {r.categories?.name || 'Umum'}
+                      {formatCategoryName(r.categories?.name)}
                     </span>
                   </div>
-                  <h3 className="text-xs sm:text-sm font-bold text-gray-900 line-clamp-1">{r.title}</h3>
+                  <h3 className="text-xs sm:text-sm font-bold text-gray-900 line-clamp-1">
+                    {r.title}
+                  </h3>
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">

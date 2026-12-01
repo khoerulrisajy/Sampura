@@ -10,6 +10,7 @@ import {
   Map as MapIcon,
 } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
+import { mapSupabaseCategories } from '../lib/categoryUtils'
 import MapPicker from '../components/MapPicker'
 
 export default function LaporSampah() {
@@ -41,14 +42,16 @@ export default function LaporSampah() {
           supabase.from('categories').select('*').eq('is_active', true).order('name'),
         ])
 
+        const mappedCategories = mapSupabaseCategories(catRes.data || [])
+
         setRtList(rtRes.data || [])
-        setCategories(catRes.data || [])
+        setCategories(mappedCategories)
 
         if (rtRes.data?.length > 0) {
           setFormData((prev) => ({ ...prev, rt_id: rtRes.data[0].id }))
         }
-        if (catRes.data?.length > 0) {
-          setFormData((prev) => ({ ...prev, category_id: catRes.data[0].id }))
+        if (mappedCategories.length > 0) {
+          setFormData((prev) => ({ ...prev, category_id: mappedCategories[0].id }))
         }
       } catch (err) {
         console.error(err)
@@ -165,14 +168,16 @@ export default function LaporSampah() {
         {/* 2-Column Card (Sesuai Page 3 Top) */}
         <div className="bg-white rounded-3xl border border-[#C7D8CF]/70 shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12">
           {/* Left Column: Gambar Truk & Petugas Kebersihan */}
-          <div className="lg:col-span-5 relative min-h-[280px] lg:min-h-full bg-gray-100">
-            <img
-              src="https://images.unsplash.com/photo-1618477461853-cf6ed80faba5?auto=format&fit=crop&w=1000&q=80"
-              alt="Petugas Kebersihan Mengangkut Sampah"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent lg:hidden flex items-end p-6">
-              <span className="text-white font-bold text-lg">Pelayanan Kebersihan RW 05</span>
+          <div className="lg:col-span-5 relative h-64 sm:h-72 lg:h-auto bg-white p-4 sm:p-6 lg:p-0">
+            <div className="relative w-full h-full lg:absolute lg:inset-6 lg:right-0 lg:w-auto lg:h-auto rounded-2xl overflow-hidden">
+              <img
+                src="/lapor-sampah-truck.png"
+                alt="Petugas Kebersihan Mengangkut Sampah"
+                className="w-full h-full object-cover object-[center_20%]"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent lg:hidden flex items-end p-6">
+                <span className="text-white font-bold text-lg">Pelayanan Kebersihan RW 05</span>
+              </div>
             </div>
           </div>
 

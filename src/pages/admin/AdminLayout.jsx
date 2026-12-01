@@ -23,7 +23,7 @@ export default function AdminLayout() {
         const { count, error } = await supabase
           .from('reports')
           .select('*', { count: 'exact', head: true })
-          .eq('status', 'Menunggu Verifikasi')
+          .in('status', ['Menunggu', 'Menunggu Verifikasi'])
 
         if (!error && count !== null) {
           setUnreadCount(count)
