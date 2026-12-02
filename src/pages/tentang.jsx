@@ -1,27 +1,93 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Star, Eye, Heart, Calendar } from 'lucide-react'
+import { supabase } from '../lib/supabaseClient'
+
+const FALLBACK_RW_SCHEDULES = [
+  { id: 'f1', hari: 'Senin', rwNumber: 'RW 01', wilayah: 'Taman Sari Hijau', waktu: '07.00 - 11.00' },
+  { id: 'f2', hari: 'Senin', rwNumber: 'RW 01', wilayah: 'Taman Sari', waktu: '13.00 - 17.00' },
+  { id: 'f3', hari: 'Selasa', rwNumber: 'RW 02', wilayah: 'Tiban Harmoni', waktu: '07.00 - 11.00' },
+  { id: 'f4', hari: 'Selasa', rwNumber: 'RW 02', wilayah: 'Tiban Palem', waktu: '13.00 - 17.00' },
+  { id: 'f5', hari: 'Rabu', rwNumber: 'RW 03', wilayah: 'Tiban Housing', waktu: '07.00 - 11.00' },
+  { id: 'f6', hari: 'Rabu', rwNumber: 'RW 03', wilayah: 'New Tiban Housing', waktu: '13.00 - 17.00' },
+  { id: 'f7', hari: 'Kamis', rwNumber: 'RW 04', wilayah: 'Villa Alam Lestari', waktu: '07.00 - 11.00' },
+  { id: 'f8', hari: 'Kamis', rwNumber: 'RW 04', wilayah: 'Delta Villa', waktu: '13.00 - 17.00' },
+  { id: 'f9', hari: 'Jumat', rwNumber: 'RW 05', wilayah: 'Mutiara View', waktu: '07.00 - 11.00' },
+  { id: 'f10', hari: 'Jumat', rwNumber: 'RW 05', wilayah: 'Tiban Impian', waktu: '13.00 - 17.00' },
+  { id: 'f11', hari: 'Sabtu', rwNumber: 'RW 06', wilayah: 'Glory Royal Residence', waktu: '07.00 - 11.00' },
+  { id: 'f12', hari: 'Sabtu', rwNumber: 'RW 06', wilayah: 'Tiban Bukit Asri', waktu: '13.00 - 17.00' },
+]
 
 export default function Tentang() {
-  const [selectedPerumahan, setSelectedPerumahan] = useState('')
+  const [selectedRw, setSelectedRw] = useState('')
+  const [jadwalData, setJadwalData] = useState(FALLBACK_RW_SCHEDULES)
+  const [rwOptions, setRwOptions] = useState([])
 
-  // Data Jadwal Sesuai Tabel Page 5 Figma
-  const jadwalData = [
-    { hari: 'Senin', perumahan: 'Taman Sari Hijau', waktu: '07.00 - 11.00' },
-    { hari: 'Senin', perumahan: 'Taman Sari', waktu: '13.00 - 17.00' },
-    { hari: 'Selasa', perumahan: 'Tiban Harmoni', waktu: '07.00 - 11.00' },
-    { hari: 'Selasa', perumahan: 'Tiban Palem', waktu: '13.00 - 17.00' },
-    { hari: 'Rabu', perumahan: 'Tiban Housing', waktu: '07.00 - 11.00' },
-    { hari: 'Rabu', perumahan: 'New Tiban Housing', waktu: '13.00 - 17.00' },
-    { hari: 'Kamis', perumahan: 'Villa Alam Lestari', waktu: '07.00 - 11.00' },
-    { hari: 'Kamis', perumahan: 'Delta Villa', waktu: '13.00 - 17.00' },
-    { hari: 'Jumat', perumahan: 'Mutiara View', waktu: '07.00 - 11.00' },
-    { hari: 'Jumat', perumahan: 'Tiban Impian', waktu: '13.00 - 17.00' },
-    { hari: 'Sabtu', perumahan: 'Glory Royal Residence', waktu: '07.00 - 11.00' },
-    { hari: 'Sabtu', perumahan: 'Tiban Bukit Asri', waktu: '13.00 - 17.00' },
-  ]
+  useEffect(() => {
+    const fetchSchedulesAndRw = async () => {
+      try {
+        const [rwRes, schedRes] = await Promise.all([
+          supabase.from('rw_areas').select('id, rw_number, area_name').order('rw_number'),
+          supabase
+            .from('collection_schedules')
+            .select('id, area, day, start_time, end_time, rw_areas (rw_number, area_name)')
+            .eq('is_active', true)
+            .order('area', { ascending: true }),
+        ])
 
-  const filteredJadwal = selectedPerumahan
-    ? jadwalData.filter((j) => j.perumahan.toLowerCase().includes(selectedPerumahan.toLowerCase()))
+        if (rwRes.data && rwRes.data.length > 0) {
+          setRwOptions(rwRes.data)
+        }
+
+        if (schedRes.data && schedRes.data.length > 0) {
+          const dayOrder = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
+          const formatted = schedRes.data
+            .map((item) => {
+              const rwNum =
+                item.rw_areas?.rw_number ||
+                (item.area?.match(/RW\s*\d+/i)?.[0]?.toUpperCase() ?? 'RW')
+              const cleanWilayah = item.area
+                ?.replace(/^RW\s*\d+\s*-\s*/i, '')
+                .trim()
+              const start = item.start_time?.slice(0, 5)?.replace(':', '.') || '07.00'
+              const end = item.end_time?.slice(0, 5)?.replace(':', '.') || '11.00'
+              return {
+                id: item.id,
+                hari: item.day,
+                rwNumber: rwNum,
+                wilayah: cleanWilayah || item.rw_areas?.area_name || item.area,
+                waktu: `${start} - ${end}`,
+              }
+            })
+            .sort((a, b) => {
+              const dayDiff =
+                (dayOrder.indexOf(a.hari) === -1 ? 99 : dayOrder.indexOf(a.hari)) -
+                (dayOrder.indexOf(b.hari) === -1 ? 99 : dayOrder.indexOf(b.hari))
+              if (dayDiff !== 0) return dayDiff
+              return a.waktu.localeCompare(b.waktu)
+            })
+          setJadwalData(formatted)
+        }
+      } catch (err) {
+        console.error('Error loading RW schedules:', err)
+      }
+    }
+
+    fetchSchedulesAndRw()
+  }, [])
+
+  const dropdownRwList =
+    rwOptions.length > 0
+      ? rwOptions.map((rw) => ({
+          value: rw.rw_number,
+          label: `${rw.rw_number} - ${rw.area_name}`,
+        }))
+      : Array.from(new Set(jadwalData.map((j) => j.rwNumber))).map((rw) => ({
+          value: rw,
+          label: rw,
+        }))
+
+  const filteredJadwal = selectedRw
+    ? jadwalData.filter((j) => j.rwNumber.toLowerCase() === selectedRw.toLowerCase())
     : jadwalData
 
   return (
@@ -104,7 +170,7 @@ export default function Tentang() {
         </div>
       </section>
 
-      {/* 3. JADWAL PENGANGKUTAN SAMPAH TABLE (Sesuai Page 5 Bottom) */}
+      {/* 3. JADWAL PENGANGKUTAN SAMPAH BERDASARKAN WILAYAH RW (Sesuai Page 5 Bottom) */}
       <section className="bg-[#DDF2E5]/60 py-16 px-4 sm:px-6 lg:px-8" id="jadwal-section">
         <div className="max-w-4xl mx-auto space-y-6">
           <div className="flex items-center gap-2 text-[#064E46]">
@@ -114,20 +180,20 @@ export default function Tentang() {
             </h2>
           </div>
 
-          {/* Filter Dropdown */}
+          {/* Filter Dropdown Wilayah RW */}
           <div className="max-w-md">
             <label className="block text-[11px] font-semibold text-[#064E46] mb-1">
-              Pilih Perumahan
+              Pilih Wilayah RW
             </label>
             <select
-              value={selectedPerumahan}
-              onChange={(e) => setSelectedPerumahan(e.target.value)}
+              value={selectedRw}
+              onChange={(e) => setSelectedRw(e.target.value)}
               className="w-full px-4 py-2.5 rounded-xl bg-white border border-[#C7D8CF] text-xs text-gray-700 focus:outline-hidden focus:ring-2 focus:ring-[#064E46]"
             >
-              <option value="">Pilih Perumahan</option>
-              {Array.from(new Set(jadwalData.map((j) => j.perumahan))).map((p, i) => (
-                <option key={i} value={p}>
-                  {p}
+              <option value="">Semua Wilayah RW</option>
+              {dropdownRwList.map((rw) => (
+                <option key={rw.value} value={rw.value}>
+                  {rw.label}
                 </option>
               ))}
             </select>
@@ -135,24 +201,36 @@ export default function Tentang() {
 
           {/* Table Container */}
           <div className="bg-white rounded-2xl border border-[#C7D8CF]/80 overflow-hidden shadow-xs">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="bg-[#E7F6ED] border-b border-[#C7D8CF] text-[#064E46] font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-6 w-1/4">Hari</th>
-                  <th className="py-3 px-6 w-1/2">Perumahan</th>
-                  <th className="py-3 px-6 w-1/4">Waktu</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#C7D8CF]/40 text-gray-800 font-medium">
-                {filteredJadwal.map((item, idx) => (
-                  <tr key={idx} className="hover:bg-[#F5F9F7] transition-colors">
-                    <td className="py-3.5 px-6 font-bold text-[#064E46]">{item.hari}</td>
-                    <td className="py-3.5 px-6">{item.perumahan}</td>
-                    <td className="py-3.5 px-6 font-mono text-[#55766B]">{item.waktu}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="bg-[#E7F6ED] border-b border-[#C7D8CF] text-[#064E46] font-bold uppercase tracking-wider text-[11px]">
+                    <th className="py-3 px-6 w-1/5">Hari</th>
+                    <th className="py-3 px-6 w-1/5">Wilayah RW</th>
+                    <th className="py-3 px-6 w-2/5">Area / Perumahan</th>
+                    <th className="py-3 px-6 w-1/5">Waktu</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#C7D8CF]/40 text-gray-800 font-medium">
+                  {filteredJadwal.map((item, idx) => (
+                    <tr key={item.id || idx} className="hover:bg-[#F5F9F7] transition-colors">
+                      <td className="py-3.5 px-6 font-bold text-[#064E46] whitespace-nowrap">
+                        {item.hari}
+                      </td>
+                      <td className="py-3.5 px-6 whitespace-nowrap">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#DDF2E5] text-[#064E46]">
+                          {item.rwNumber}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-6">{item.wilayah}</td>
+                      <td className="py-3.5 px-6 font-mono text-[#55766B] whitespace-nowrap">
+                        {item.waktu}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>

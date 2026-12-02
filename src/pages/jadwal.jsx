@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabaseClient'
 
 export default function Jadwal() {
   const [schedules, setSchedules] = useState([])
+  const [rwList, setRwList] = useState([])
+  const [selectedRwId, setSelectedRwId] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -11,14 +13,18 @@ export default function Jadwal() {
     setLoading(true)
     setError(null)
     try {
-      const { data, error } = await supabase
-        .from('collection_schedules')
-        .select('*')
-        .eq('is_active', true)
-        .order('area', { ascending: true })
+      const [rwRes, schedRes] = await Promise.all([
+        supabase.from('rw_areas').select('id, rw_number, area_name').order('rw_number'),
+        supabase
+          .from('collection_schedules')
+          .select('*, rw_areas (id, rw_number, area_name)')
+          .eq('is_active', true)
+          .order('area', { ascending: true }),
+      ])
 
-      if (error) throw error
-      setSchedules(data || [])
+      if (schedRes.error) throw schedRes.error
+      setRwList(rwRes.data || [])
+      setSchedules(schedRes.data || [])
     } catch (err) {
       console.error('Error fetching schedules:', err)
       setError('Gagal memuat jadwal pengangkutan.')
@@ -31,20 +37,45 @@ export default function Jadwal() {
     fetchSchedules()
   }, [])
 
+  const filteredSchedules = selectedRwId
+    ? schedules.filter((item) => item.rw_id === selectedRwId)
+    : schedules
+
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-      <div className="text-center max-w-2xl mx-auto mb-10">
+      <div className="text-center max-w-2xl mx-auto mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#064E46]/10 text-[#064E46] text-xs font-semibold mb-3">
           <Calendar className="w-3.5 h-3.5" />
           <span>Informasi Operasional</span>
         </div>
-        <h1 className="text-3xl sm:text-4xl font-bold text-[#2E2E2E]">
+        <h1 className="text-3xl sm:text-4xl font-bold text-[#064E46]">
           Jadwal Pengangkutan Sampah
         </h1>
-        <p className="text-gray-600 mt-2 text-sm sm:text-base">
-          Informasi waktu rutin petugas kebersihan mengangkut sampah di lingkungan RW 05 Batam Nirwana.
+        <p className="text-[#55766B] mt-2 text-sm sm:text-base">
+          Informasi waktu rutin petugas kebersihan mengangkut sampah berdasarkan pembagian wilayah RW di Kota Batam.
         </p>
       </div>
+
+      {/* Filter Wilayah RW */}
+      {rwList.length > 0 && (
+        <div className="max-w-md mx-auto mb-8">
+          <label className="block text-xs font-bold text-[#064E46] mb-1.5">
+            Pilih Wilayah RW
+          </label>
+          <select
+            value={selectedRwId}
+            onChange={(e) => setSelectedRwId(e.target.value)}
+            className="w-full px-4 py-2.5 rounded-full bg-white border border-[#C7D8CF] text-xs font-semibold text-[#064E46] focus:outline-hidden focus:ring-2 focus:ring-[#064E46]"
+          >
+            <option value="">Semua Wilayah RW</option>
+            {rwList.map((rw) => (
+              <option key={rw.id} value={rw.id}>
+                {rw.rw_number} - {rw.area_name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-16 text-gray-500">
@@ -55,8 +86,8 @@ export default function Jadwal() {
         <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-center text-red-700 text-sm">
           {error}
         </div>
-      ) : schedules.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-gray-200 p-10 text-center space-y-3">
+      ) : filteredSchedules.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-[#C7D8CF] p-10 text-center space-y-3">
           <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto text-gray-400">
             <AlertCircle className="w-6 h-6" />
           </div>
@@ -64,22 +95,29 @@ export default function Jadwal() {
             Belum Ada Jadwal Pengangkutan Aktif
           </h3>
           <p className="text-sm text-gray-500 max-w-md mx-auto">
-            Petugas kebersihan belum menambahkan jadwal pengangkutan rutin. Silakan periksa kembali beberapa saat lagi.
+            Belum ada jadwal pengangkutan aktif untuk wilayah RW yang dipilih.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {schedules.map((item) => (
+          {filteredSchedules.map((item) => (
             <div
               key={item.id}
-              className="bg-white rounded-2xl p-6 border border-gray-200/90 shadow-xs hover:border-[#6BA24B]/50 transition-colors"
+              className="bg-white rounded-2xl p-6 border border-[#C7D8CF]/80 shadow-xs hover:border-[#064E46]/40 transition-colors"
             >
               <div className="flex items-start justify-between gap-4 mb-4">
-                <div className="flex items-center gap-2">
-                  <MapPin className="w-5 h-5 text-[#064E46] shrink-0" />
-                  <h3 className="font-bold text-lg text-gray-900">{item.area}</h3>
+                <div className="flex items-start gap-2.5">
+                  <MapPin className="w-5 h-5 text-[#064E46] shrink-0 mt-0.5" />
+                  <div>
+                    {item.rw_areas?.rw_number && (
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#DDF2E5] text-[#064E46] text-[10px] font-bold mb-1">
+                        {item.rw_areas.rw_number}
+                      </span>
+                    )}
+                    <h3 className="font-bold text-base text-[#064E46]">{item.area}</h3>
+                  </div>
                 </div>
-                <span className="bg-emerald-100 text-emerald-800 text-xs px-2.5 py-1 rounded-full font-medium">
+                <span className="bg-emerald-100 text-emerald-800 text-xs px-2.5 py-1 rounded-full font-medium shrink-0">
                   Aktif
                 </span>
               </div>
@@ -95,7 +133,7 @@ export default function Jadwal() {
                   </span>
                 </div>
                 {item.description && (
-                  <p className="text-xs text-gray-500 bg-gray-50 p-2.5 rounded-lg mt-2">
+                  <p className="text-xs text-gray-500 bg-[#F5F9F7] p-2.5 rounded-lg mt-2">
                     {item.description}
                   </p>
                 )}

@@ -239,7 +239,7 @@ export default function Home() {
                 Jadwal Pengangkutan Rutin
               </span>
               <h3 className="text-xl font-bold text-[#064E46]">
-                Ketahui Jam dan Hari Armada Truk Sampah di RT Anda
+                Ketahui Jam dan Hari Armada Truk Sampah di RW Anda
               </h3>
               <p className="text-xs text-[#55766B] max-w-xl">
                 Cek jadwal operasional petugas kebersihan agar sampah rumah tangga dapat diangkut tepat waktu.
@@ -250,7 +250,7 @@ export default function Home() {
               className="shrink-0 inline-flex items-center gap-2 bg-[#064E46] hover:bg-[#0B594E] text-white px-6 py-2.5 rounded-full text-xs font-semibold shadow-xs transition-colors"
             >
               <Calendar className="w-4 h-4" />
-              <span>Lihat Jadwal RT</span>
+              <span>Lihat Jadwal RW</span>
             </Link>
           </div>
         </div>

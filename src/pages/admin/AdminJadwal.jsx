@@ -13,6 +13,7 @@ export default function AdminJadwal() {
         .from('collection_schedules')
         .select(`
           *,
+          rw_areas (rw_number, area_name),
           profiles:updated_by (full_name)
         `)
         .order('area', { ascending: true })
@@ -70,7 +71,7 @@ export default function AdminJadwal() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-[#F8FAF9] border-b border-[#C7D8CF] text-gray-600 font-bold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4">Area / Wilayah</th>
+                  <th className="py-3 px-4">Wilayah RW / Area</th>
                   <th className="py-3 px-4">Hari Operasional</th>
                   <th className="py-3 px-4">Jam Pengangkutan</th>
                   <th className="py-3 px-4">Keterangan</th>
@@ -82,6 +83,11 @@ export default function AdminJadwal() {
                   <tr key={s.id} className="hover:bg-gray-50/70 transition-colors">
                     <td className="py-3.5 px-4 font-bold text-gray-900 flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-[#064E46] shrink-0" />
+                      {s.rw_areas?.rw_number && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#DDF2E5] text-[#064E46] text-[10px] font-bold">
+                          {s.rw_areas.rw_number}
+                        </span>
+                      )}
                       <span>{s.area}</span>
                     </td>
                     <td className="py-3.5 px-4 font-medium text-gray-800">

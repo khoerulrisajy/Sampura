@@ -17,6 +17,7 @@ import { supabase } from '../../lib/supabaseClient'
 
 export default function JadwalManage() {
   const [schedules, setSchedules] = useState([])
+  const [rwList, setRwList] = useState([])
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState(null)
 
@@ -26,6 +27,7 @@ export default function JadwalManage() {
   const [currentId, setCurrentId] = useState(null)
 
   const [formData, setFormData] = useState({
+    rw_id: '',
     area: '',
     day: 'Senin & Kamis',
     start_time: '08:00',
@@ -40,13 +42,20 @@ export default function JadwalManage() {
     setLoading(true)
     setErrorMessage(null)
     try {
-      const { data, error } = await supabase
-        .from('collection_schedules')
-        .select('*')
-        .order('area', { ascending: true })
+      const [schedRes, rwRes] = await Promise.all([
+        supabase
+          .from('collection_schedules')
+          .select('*, rw_areas (id, rw_number, area_name)')
+          .order('area', { ascending: true }),
+        supabase
+          .from('rw_areas')
+          .select('id, rw_number, area_name')
+          .order('rw_number'),
+      ])
 
-      if (error) throw error
-      setSchedules(data || [])
+      if (schedRes.error) throw schedRes.error
+      setSchedules(schedRes.data || [])
+      setRwList(rwRes.data || [])
     } catch (err) {
       console.error('Error fetching schedules:', err)
       setErrorMessage('Gagal memuat jadwal pengangkutan.')
@@ -63,6 +72,7 @@ export default function JadwalManage() {
     setModalMode('add')
     setCurrentId(null)
     setFormData({
+      rw_id: rwList[0]?.id || '',
       area: '',
       day: 'Senin & Kamis',
       start_time: '08:00',
@@ -77,6 +87,7 @@ export default function JadwalManage() {
     setModalMode('edit')
     setCurrentId(item.id)
     setFormData({
+      rw_id: item.rw_id || rwList[0]?.id || '',
       area: item.area,
       day: item.day,
       start_time: item.start_time?.slice(0, 5) || '08:00',
@@ -95,6 +106,7 @@ export default function JadwalManage() {
       const { data: { session } } = await supabase.auth.getSession()
 
       const payload = {
+        rw_id: formData.rw_id || null,
         area: formData.area.trim(),
         day: formData.day.trim(),
         start_time: formData.start_time,
@@ -301,12 +313,31 @@ export default function JadwalManage() {
             <form onSubmit={handleSubmit} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold uppercase text-gray-700 mb-1">
-                  Area / Wilayah RT <span className="text-red-500">*</span>
+                  Wilayah RW <span className="text-red-500">*</span>
+                </label>
+                <select
+                  required
+                  value={formData.rw_id}
+                  onChange={(e) => setFormData({ ...formData, rw_id: e.target.value })}
+                  className="w-full p-2.5 rounded-xl border border-gray-300 bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-700"
+                >
+                  <option value="">Pilih Wilayah RW</option>
+                  {rwList.map((rw) => (
+                    <option key={rw.id} value={rw.id}>
+                      {rw.rw_number} - {rw.area_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold uppercase text-gray-700 mb-1">
+                  Area / Wilayah RW <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: RT 01 (Blok A) atau Seluruh RW 05"
+                  placeholder="Contoh: RW 01 - Taman Sari Hijau"
                   value={formData.area}
                   onChange={(e) => setFormData({ ...formData, area: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-gray-300 focus:outline-hidden focus:ring-2 focus:ring-blue-700"

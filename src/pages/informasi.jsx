@@ -6,19 +6,19 @@ export function Panduan() {
   const guides = [
     {
       step: '1. Mengisi Formulir Pengaduan',
-      desc: 'Buka halaman Lapor Sampah. Pilih wilayah RT lokasi Anda dan kategori permasalahan sampah. Tulis judul dan deskripsi masalah secara jelas.',
+      desc: 'Buka halaman Lapor Sampah. Pilih wilayah RW lokasi Anda dan jenis sampah yang dilaporkan. Tulis judul dan deskripsi masalah secara jelas.',
     },
     {
       step: '2. Menentukan Titik Peta & Foto Bukti',
       desc: 'Gunakan peta interaktif untuk menandai lokasi tumpukan sampah secara presisi. Unggah hingga 5 foto bukti kondisi sampah di lapangan.',
     },
     {
-      step: '3. Menyimpan Nomor Laporan & Kode Akses',
-      desc: 'Setelah mengirim laporan, sistem akan memberikan Nomor Laporan dan Kode Akses Rahasia. Simpan atau salin kode ini dengan baik.',
+      step: '3. Menyimpan Nomor Laporan',
+      desc: 'Setelah mengirim laporan, sistem akan memberikan Nomor Laporan unik (format LPR-...). Simpan atau salin nomor ini dengan baik.',
     },
     {
       step: '4. Memeriksa Perkembangan Laporan',
-      desc: 'Buka menu Cek Status Laporan, masukkan Nomor Laporan dan Kode Akses Anda untuk melihat tindak lanjut yang dilakukan oleh Admin RW dan dinas kebersihan.',
+      desc: 'Buka menu Cek Status dan masukkan Nomor Laporan Anda tanpa perlu login untuk memantau tindak lanjut yang dilakukan oleh Admin RW dan pihak kebersihan.',
     },
   ]
 

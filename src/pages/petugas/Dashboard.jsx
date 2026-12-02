@@ -55,7 +55,7 @@ export default function PetugasDashboard() {
             Selamat Datang, {profile?.full_name || 'Petugas Kebersihan'}!
           </h1>
           <p className="text-sm text-blue-100 mt-1 max-w-xl">
-            Kelola jadwal pengangkutan sampah warga RW 05 Batam Nirwana agar informasi yang tampil di publik selalu akurat.
+            Kelola jadwal pengangkutan sampah berdasarkan wilayah RW Kota Batam agar informasi yang tampil di publik selalu akurat.
           </p>
         </div>
         <Link

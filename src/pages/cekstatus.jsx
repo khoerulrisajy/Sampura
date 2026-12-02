@@ -348,10 +348,9 @@ export default function CekStatus() {
                         <span className="font-semibold text-[#064E46]">
                           {report.address}
                         </span>
-                        {(report.rt_number || report.area_name) && (
+                        {(report.rw_number || report.area_name) && (
                           <span className="block text-[11px] text-[#55766B] mt-0.5">
-                            {report.rt_number}
-                            {report.rw_number ? ` / ${report.rw_number}` : ''}
+                            {report.rw_number}
                             {report.area_name ? ` — ${report.area_name}` : ''}
                           </span>
                         )}

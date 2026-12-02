@@ -16,7 +16,7 @@ import MapPicker from '../components/MapPicker'
 export default function LaporSampah() {
   const navigate = useNavigate()
 
-  const [rtList, setRtList] = useState([])
+  const [rwList, setRwList] = useState([])
   const [categories, setCategories] = useState([])
   const [loadingInitial, setLoadingInitial] = useState(true)
 
@@ -24,7 +24,7 @@ export default function LaporSampah() {
     title: '',
     address: '',
     description: '',
-    rt_id: '',
+    rw_id: '',
     category_id: '',
     coordinates: { lat: 1.13014, lng: 104.05295 },
   })
@@ -37,18 +37,18 @@ export default function LaporSampah() {
   useEffect(() => {
     const fetchMaster = async () => {
       try {
-        const [rtRes, catRes] = await Promise.all([
-          supabase.from('rt_areas').select('*').order('rt_number'),
+        const [rwRes, catRes] = await Promise.all([
+          supabase.from('rw_areas').select('*').order('rw_number'),
           supabase.from('categories').select('*').eq('is_active', true).order('name'),
         ])
 
         const mappedCategories = mapSupabaseCategories(catRes.data || [])
 
-        setRtList(rtRes.data || [])
+        setRwList(rwRes.data || [])
         setCategories(mappedCategories)
 
-        if (rtRes.data?.length > 0) {
-          setFormData((prev) => ({ ...prev, rt_id: rtRes.data[0].id }))
+        if (rwRes.data?.length > 0) {
+          setFormData((prev) => ({ ...prev, rw_id: rwRes.data[0].id }))
         }
         if (mappedCategories.length > 0) {
           setFormData((prev) => ({ ...prev, category_id: mappedCategories[0].id }))
@@ -122,11 +122,11 @@ export default function LaporSampah() {
       }
 
       // 2. Submit RPC
-      const defaultRtId = formData.rt_id || (rtList[0] && rtList[0].id)
+      const defaultRwId = formData.rw_id || (rwList[0] && rwList[0].id)
       const defaultCatId = formData.category_id || (categories[0] && categories[0].id)
 
       const { data, error } = await supabase.rpc('submit_public_report', {
-        p_rt_id: defaultRtId,
+        p_rw_id: defaultRwId,
         p_category_id: defaultCatId,
         p_title: formData.title.trim(),
         p_description: formData.description.trim(),
@@ -176,7 +176,7 @@ export default function LaporSampah() {
                 className="w-full h-full object-cover object-[center_20%]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent lg:hidden flex items-end p-6">
-                <span className="text-white font-bold text-lg">Pelayanan Kebersihan RW 05</span>
+                <span className="text-white font-bold text-lg">Pelayanan Kebersihan Wilayah RW</span>
               </div>
             </div>
           </div>
@@ -208,7 +208,7 @@ export default function LaporSampah() {
                 />
               </div>
 
-              {/* Kategori Sampah & Wilayah RT */}
+              {/* Kategori Sampah & Wilayah RW */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#064E46] mb-1.5">
@@ -229,16 +229,16 @@ export default function LaporSampah() {
 
                 <div>
                   <label className="block text-xs font-bold text-[#064E46] mb-1.5">
-                    Wilayah RT
+                    Wilayah RW
                   </label>
                   <select
-                    value={formData.rt_id}
-                    onChange={(e) => setFormData({ ...formData, rt_id: e.target.value })}
+                    value={formData.rw_id}
+                    onChange={(e) => setFormData({ ...formData, rw_id: e.target.value })}
                     className="w-full px-3 py-2.5 rounded-xl border border-[#C7D8CF] text-xs text-gray-800 focus:outline-hidden focus:ring-2 focus:ring-[#064E46] bg-white font-medium"
                   >
-                    {rtList.map((rt) => (
-                      <option key={rt.id} value={rt.id}>
-                        {rt.rt_number} - {rt.area_name || 'Batam Nirwana'}
+                    {rwList.map((rw) => (
+                      <option key={rw.id} value={rw.id}>
+                        {rw.rw_number} - {rw.area_name}
                       </option>
                     ))}
                   </select>

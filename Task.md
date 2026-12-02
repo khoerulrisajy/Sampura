@@ -1,7 +1,7 @@
 # Task List Pengembangan Proyek: SAMPURA
 **Platform Pengaduan dan Informasi Pengangkutan Sampah**  
-**Cakupan Awal:** Satu RW (Beberapa RT) — Wilayah Perkotaan Batam  
-**Acuan Dokumen:** PRD v1.4/v1.5, Diagram ERD (8 Tabel), & UI/UX Design System
+**Cakupan Wilayah:** Wilayah RW (Rukun Warga) — Kota Batam  
+**Acuan Dokumen:** PRD, Diagram ERD (8 Tabel), & UI/UX Design System
 
 ---
 
@@ -40,13 +40,13 @@
 
 ## Fase 1: Back-End & Database (Supabase Core — Priority 1)
 ### 1.1 Pembuatan Skema Tabel Database (Sesuai ERD 8 Tabel)
-- [ ] **Tabel `rt_areas`**: `id` (UUID, PK), `rt_number` (TEXT), `rw_number` (TEXT), `area_name` (TEXT), `created_at` (TIMESTAMPTZ).
-- [ ] **Tabel `categories`**: `id` (UUID, PK), `name` (TEXT), `description` (TEXT), `is_active` (BOOLEAN), `created_at` (TIMESTAMPTZ).
-- [ ] **Tabel `profiles`**: `id` (UUID, PK, FK ke `auth.users`), `full_name` (TEXT), `role` (TEXT: `'admin_rw'` atau `'petugas_kebersihan'`), `created_at` (TIMESTAMPTZ), `updated_at` (TIMESTAMPTZ).
-- [ ] **Tabel `reports`**:
+- [x] **Tabel `rw_areas`**: `id` (UUID, PK), `rw_number` (TEXT, Unique), `area_name` (TEXT), `created_at` (TIMESTAMPTZ).
+- [x] **Tabel `categories`**: `id` (UUID, PK), `name` (TEXT), `description` (TEXT), `is_active` (BOOLEAN), `created_at` (TIMESTAMPTZ).
+- [x] **Tabel `profiles`**: `id` (UUID, PK, FK ke `auth.users`), `full_name` (TEXT), `role` (TEXT: `'admin_rw'` atau `'petugas_kebersihan'`), `created_at` (TIMESTAMPTZ), `updated_at` (TIMESTAMPTZ).
+- [x] **Tabel `reports`**:
   - `id` (UUID, PK)
-  - `report_number` (TEXT, Unique)
-  - `rt_id` (UUID, FK ke `rt_areas.id`)
+  - `report_number` (TEXT, Unique, format `LPR-YYYYMMDD-XXXX`)
+  - `rw_id` (UUID, FK ke `rw_areas.id`)
   - `category_id` (UUID, FK ke `categories.id`)
   - `reporter_name` (TEXT, Nullable/Opsional)
   - `reporter_phone` (TEXT, Nullable/Opsional)
@@ -55,8 +55,8 @@
   - `address` (TEXT, Not Null)
   - `latitude` (NUMERIC, Not Null)
   - `longitude` (NUMERIC, Not Null)
-  - `status` (TEXT, Default: `'Menunggu Verifikasi'`)
-  - `rejection_reason` (TEXT, Nullable)
+  - `status` (TEXT, Default: `'Menunggu'`, 6 status standar: `Menunggu`, `Diverifikasi`, `Diteruskan`, `Dalam Penanganan`, `Selesai`, `Ditolak`)
+  - `rejection_reason` (TEXT, Nullable — wajib jika `Ditolak`)
   - `forwarded_at` (TIMESTAMPTZ, Nullable)
   - `forwarded_by` (UUID, FK ke `profiles.id`, Nullable)
   - `created_at` (TIMESTAMPTZ), `updated_at` (TIMESTAMPTZ)
@@ -83,30 +83,29 @@
   - `created_at` (TIMESTAMPTZ), `updated_at` (TIMESTAMPTZ)
 
 ### 1.2 Penyimpanan File & Seeding Data Awal
-- [ ] **Supabase Storage**: Buat bucket `report-images` dengan pembatasan tipe file gambar (`image/jpeg`, `image/png`, `image/webp`) dan batas ukuran per file.
-- [ ] **Data Seeding**:
-  - [ ] Isi data awal daftar RT dalam cakupan RW pada tabel `rt_areas`.
-  - [ ] Isi daftar kategori masalah sampah awal pada tabel `categories`.
-  - [ ] Buat 1 akun `admin_rw` dan 1 akun `petugas_kebersihan` di Supabase Auth beserta datanya di tabel `profiles`.
+- [x] **Supabase Storage**: Buat bucket `report-images` dengan pembatasan tipe file gambar (`image/jpeg`, `image/png`, `image/webp`) dan batas ukuran per file.
+- [x] **Data Seeding**:
+  - [x] Isi data awal daftar wilayah RW pada tabel `rw_areas`.
+  - [x] Isi 4 kategori masalah sampah utama pada tabel `categories`.
+  - [x] Buat akun `admin_rw` dan `petugas_kebersihan` di Supabase Auth beserta datanya di tabel `profiles`.
 
 ### 1.3 Keamanan Row Level Security (RLS) & Fungsi Server (RPC / Edge Functions)
-- [ ] **Aktifkan RLS pada seluruh 8 tabel.**
-- [ ] **Kebijakan RLS Tabel Master (`rt_areas`, `categories`, `collection_schedules`)**:
-  - [ ] Publik hanya bisa membaca (`SELECT`) kategori dan jadwal yang berstatus `is_active = true`, serta membaca daftar `rt_areas`.
-  - [ ] Hanya role `petugas_kebersihan` yang diizinkan melakukan `INSERT`, `UPDATE`, atau `DELETE` pada `collection_schedules`.
-- [ ] **Kebijakan RLS Tabel Laporan (`reports`, `report_images`, `report_status_history`, `report_access_tokens`)**:
-  - [ ] Blokir akses `SELECT` publik secara langsung ke tabel `reports`, `report_access_tokens`, dan `report_status_history`.
-  - [ ] Berikan akses `SELECT` dan `UPDATE` penuh kepada pengguna terautentikasi dengan role `admin_rw`.
-- [ ] **Fungsi Server 1 — Pengiriman Laporan Publik (`submit_public_report`)**:
-  - [ ] Validasi input wajib dan batasi maksimal 5 foto per laporan.
-  - [ ] Generate `report_number` unik otomatis (contoh: `SMP-20261114-XXXX`).
-  - [ ] Generate **Kode Akses Rahasia** acak (plain text) dan simpan hasil hash-nya (`token_hash` menggunakan ekstensi `pgcrypto`) ke tabel `report_access_tokens`.
-  - [ ] Simpan data ke `reports`, `report_images`, dan buat log awal di `report_status_history` dengan `new_status = 'Menunggu Verifikasi'`.
-  - [ ] Kembalikan `report_number` dan `access_code` (plain text) satu kali ke response Front-End.
-- [ ] **Fungsi Server 2 — Cek Status Laporan Publik (`get_public_report_status`)**:
-  - [ ] Terima parameter `report_number` dan `access_code`.
-  - [ ] Cocokkan `access_code` dengan `token_hash` di tabel `report_access_tokens`.
-  - [ ] Jika cocok, kembalikan detail laporan publik, foto laporan, alasan penolakan (jika ada), serta riwayat status yang **hanya** memuat `public_note` (sembunyikan `internal_note` dan identitas admin).
+- [x] **Aktifkan RLS pada seluruh 8 tabel.**
+- [x] **Kebijakan RLS Tabel Master (`rw_areas`, `categories`, `collection_schedules`)**:
+  - [x] Publik hanya bisa membaca (`SELECT`) kategori dan jadwal yang berstatus `is_active = true`, serta membaca daftar `rw_areas`.
+  - [x] Hanya role `petugas_kebersihan` yang diizinkan melakukan `INSERT`, `UPDATE`, atau `DELETE` pada `collection_schedules`.
+- [x] **Kebijakan RLS Tabel Laporan (`reports`, `report_images`, `report_status_history`, `report_access_tokens`)**:
+  - [x] Blokir akses `SELECT` publik secara langsung ke tabel `reports`, `report_access_tokens`, dan `report_status_history`.
+  - [x] Berikan akses `SELECT` dan `UPDATE` penuh kepada pengguna terautentikasi dengan role `admin_rw`.
+- [x] **Fungsi Server 1 — Pengiriman Laporan Publik (`submit_public_report`)**:
+  - [x] Validasi input wajib (`p_rw_id`, `p_category_id`, judul, deskripsi, alamat, koordinat) dan batasi maksimal 5 foto per laporan.
+  - [x] Generate `report_number` unik otomatis (format: `LPR-YYYYMMDD-XXXX`).
+  - [x] Generate **Kode Akses Rahasia** acak (plain text) dan simpan hasil hash-nya (`token_hash` menggunakan ekstensi `pgcrypto`) ke tabel `report_access_tokens`.
+  - [x] Simpan data ke `reports`, `report_images`, dan buat log awal di `report_status_history` dengan `new_status = 'Menunggu'`.
+  - [x] Kembalikan `report_number` dan `access_code` satu kali ke response Front-End.
+- [x] **Fungsi Server 2 — Cek Status Laporan Publik (`get_public_report_status`)**:
+  - [x] Terima parameter `report_number` (mendukung format baru `LPR-...` dan lama `SMP-...`) tanpa perlu login.
+  - [x] Kembalikan detail laporan publik (termasuk `rw_number` dan `area_name`), foto laporan, alasan penolakan (jika ada), serta riwayat status yang **hanya** memuat `public_note` (sembunyikan `internal_note` dan data pribadi pelapor).
 
 ---
 
@@ -132,46 +131,43 @@
   - [ ] Bagian penjelasan singkat tentang Sampura dan 3 nilai utama (*Mudah, Transparan, Terkoordinasi*).
   - [ ] Bagian visualisasi alur cara kerja platform (*Lapor $\rightarrow$ Informasi $\rightarrow$ Pantau $\rightarrow$ Tindak Lanjut*).
   - [ ] Akses cepat ke halaman Jadwal Pengangkutan dan Cek Status Laporan.
-- [ ] **3.2 Halaman Lapor Sampah (`/lapor`)**
-  - [ ] Form pengaduan tanpa login: Nama Pelapor (opsional), Nomor Telepon (opsional), Pilih RT (wajib), Kategori Sampah (wajib), Judul Laporan (wajib), Deskripsi (wajib), Alamat (wajib), Titik Koordinat Peta (wajib), Upload Foto (opsional, maks 5 foto).
-  - [ ] Validasi form client-side dan tampilkan **Modal Konfirmasi Ringkasan Laporan** sebelum benar-benar dikirim.
-  - [ ] Integrasi unggah foto ke Supabase Storage dan pemanggilan fungsi `submit_public_report`.
-- [ ] **3.3 Halaman Konfirmasi Laporan (`/konfirmasi`)**
-  - [ ] Tampilkan pesan berhasil, **Nomor Laporan**, dan **Kode Akses Rahasia**.
-  - [ ] Sediakan tombol *Salin (Copy)* untuk Nomor Laporan dan Kode Akses serta peringatan jelas bahwa kode akses hanya tampil satu kali.
-  - [ ] Tombol navigasi menuju halaman Cek Status Laporan atau kembali ke Beranda.
-- [ ] **3.4 Halaman Cek Status Laporan / Laporan Saya (`/cek-status`)**
-  - [ ] Form input **Nomor Laporan** dan **Kode Akses Rahasia**.
-  - [ ] Tampilkan detail laporan (Judul, Kategori, RT/Lokasi, Tanggal Kirim, Foto Bukti, Status Terkini).
-  - [ ] Tampilkan kotak informasi khusus **Alasan Penolakan** apabila laporan berstatus *Ditolak*.
-  - [ ] Tampilkan timeline riwayat perubahan status beserta waktu dan `public_note`.
-- [ ] **3.5 Halaman Jadwal Pengangkutan Sampah (`/jadwal`)**
-  - [ ] Tampilkan daftar jadwal pengangkutan yang aktif (`is_active = true`) meliputi Area/RT, Hari, Jam Mulai–Selesai, dan Keterangan.
-  - [ ] Fitur pencarian atau filter jadwal berdasarkan wilayah RT/Area.
-- [ ] **3.6 Halaman Informasi Pendukung (`/tentang`, `/faq`, `/kontak`, `/panduan`)**
-  - [ ] Halaman Tentang Kami (latar belakang, tujuan, dan manfaat Sampura).
-  - [ ] Halaman FAQ (accordion daftar pertanyaan umum masyarakat).
-  - [ ] Halaman Kontak Kami & Panduan Penggunaan langkah demi langkah.
+- [x] **3.2 Halaman Lapor Sampah (`/lapor`)**
+  - [x] Form pengaduan tanpa login: Pilih Wilayah RW (wajib), Jenis Sampah (wajib, 4 kategori utama), Judul Laporan (wajib), Deskripsi (wajib), Alamat (wajib), Titik Koordinat Peta (wajib), Upload Foto (opsional, maks 5 foto).
+  - [x] Integrasi unggah foto ke Supabase Storage dan pemanggilan fungsi `submit_public_report` (`p_rw_id`).
+- [x] **3.3 Halaman Konfirmasi Laporan (`/konfirmasi`)**
+  - [x] Tampilkan pesan berhasil dan **Nomor Laporan** format `LPR-...` dengan tombol *Salin*.
+  - [x] Tombol navigasi menuju halaman Cek Status Laporan atau kembali ke Beranda.
+- [x] **3.4 Halaman Cek Status Laporan (`/cek-status`)**
+  - [x] Halaman pencarian privat berdasarkan **Nomor Laporan** tanpa perlu login dan tanpa menampilkan daftar laporan warga lain.
+  - [x] Tampilkan detail laporan (Nomor, Judul, Jenis Sampah, Wilayah RW & Lokasi, Tanggal Kirim, Deskripsi, Foto Bukti, Status Terkini).
+  - [x] Tampilkan kotak informasi khusus **Alasan Penolakan** apabila laporan berstatus *Ditolak*.
+  - [x] Tampilkan timeline riwayat perubahan status beserta waktu dan `public_note` tanpa catatan internal Admin RW.
+- [x] **3.5 Halaman Jadwal Pengangkutan Sampah (`/jadwal` & `/tentang`)**
+  - [x] Tampilkan daftar jadwal pengangkutan yang aktif (`is_active = true`) meliputi Wilayah RW, Area/Perumahan, Hari, dan Jam Pengangkutan.
+  - [x] Fitur filter jadwal berdasarkan **Wilayah RW**.
+- [x] **3.6 Halaman Informasi Pendukung (`/tentang`, `/faq`, `/kontak`, `/panduan`)**
+  - [x] Halaman Tentang Kami, FAQ, Kontak Kami, dan Panduan Penggunaan sesuai alur pengelolaan Wilayah RW.
 
 ---
 
 ## Fase 4: Front-End — Dashboard Admin RW (Priority 1 & 2)
-- [ ] **4.1 Autentikasi & Ringkasan Dashboard (`/admin/dashboard`)**
-  - [ ] Halaman Login dengan pengecekan role `admin_rw`.
-  - [ ] Kartu ringkasan statistik: Total Laporan, Menunggu Verifikasi, Ditolak, Diteruskan ke Pemerintah, Dalam Penanganan, dan Selesai.
-- [ ] **4.2 Daftar Laporan Masuk (`/admin/laporan`)**
-  - [ ] Tabel daftar laporan se-RW (Nomor Laporan, Judul, Kategori, RT, Tanggal, Badge Status, Tombol Detail).
-  - [ ] Fitur pencarian kata kunci serta filter berdasarkan Status, Kategori, Wilayah RT, dan Rentang Tanggal.
-- [ ] **4.3 Detail & Verifikasi Laporan (`/admin/laporan/:id`)**
-  - [ ] Tampilan lengkap data pelapor (nama & telepon jika ada), deskripsi, alamat, titik peta Leaflet, dan galeri foto bukti.
-  - [ ] **Aksi 1 — Tolak Laporan**: Tombol *Tolak* yang membuka modal wajib isi alasan penolakan (`rejection_reason`), mengubah status ke *Ditolak*, dan menyimpan ke riwayat status.
-  - [ ] **Aksi 2 — Teruskan ke Pemerintah via WhatsApp**:
-    - [ ] Tombol *Siapkan Pesan WhatsApp* yang memformat otomatis Nomor Laporan, Judul, Kategori, Deskripsi, Lokasi/Koordinat, dan tautan foto ke URL WhatsApp (`https://wa.me/...`).
-    - [ ] Tombol *Konfirmasi Sudah Diteruskan* (hanya ditekan setelah Admin RW benar-benar mengirim pesan di WhatsApp) untuk mengubah status menjadi *Diteruskan ke Pemerintah* serta mencatat `forwarded_at` dan `forwarded_by`.
-- [ ] **4.4 Pembaruan Status & Riwayat Laporan**
-  - [ ] Form pembaruan status (*Dalam Penanganan* atau *Selesai*) berdasarkan konfirmasi dari pemerintah.
-  - [ ] Input terpisah untuk **Keterangan Publik (`public_note`)** yang dapat dilihat warga dan **Catatan Internal (`internal_note`)** khusus dokumentasi Admin RW.
-  - [ ] Tampilan log riwayat status lengkap beserta nama akun pengubah dan waktu perubahan.
+- [x] **4.1 Autentikasi & Ringkasan Dashboard (`/admin/dashboard`)**
+  - [x] Halaman Login dengan pengecekan role `admin_rw`.
+  - [x] Kartu ringkasan statistik aktual (Semua Laporan + 6 status: Menunggu, Diverifikasi, Diteruskan, Dalam Penanganan, Selesai, Ditolak) serta pengelompokan laporan berdasarkan **Wilayah RW**.
+- [x] **4.2 Daftar Laporan Masuk (`/admin/laporan`)**
+  - [x] Tabel daftar laporan (Nomor Laporan, Wilayah RW, Jenis Sampah, Lokasi, Tanggal, Dropdown 6 Status, Tombol Detail).
+  - [x] Fitur pencarian kata kunci serta filter berdasarkan **Wilayah RW** dan **Status**.
+- [x] **4.3 Detail, Validasi & Penerusan Laporan (`/admin/laporan/:id`)**
+  - [x] Tampilan lengkap data laporan, Wilayah RW, deskripsi, alamat, titik peta Leaflet, dan galeri foto bukti.
+  - [x] **Aksi 1 — Verifikasi Laporan**: Admin RW memeriksa dan memvalidasi laporan masyarakat (`Diverifikasi`).
+  - [x] **Aksi 2 — Tolak Laporan**: Tombol *Tolak* yang membuka modal wajib isi alasan penolakan (`rejection_reason`), mengubah status ke *Ditolak*, dan menyimpan ke riwayat status.
+  - [x] **Aksi 3 — Teruskan ke Pemerintah via WhatsApp**:
+    - [x] Tombol *Teruskan ke WhatsApp Pemerintah* yang memformat otomatis Nomor Laporan, Wilayah RW, Kategori, Deskripsi, Lokasi/Koordinat, dan tautan foto ke URL WhatsApp (`https://wa.me/...`).
+    - [x] Tombol *Konfirmasi Terkirim* untuk mengubah status menjadi *Diteruskan* serta mencatat `forwarded_at` dan `forwarded_by`.
+- [x] **4.4 Pembaruan Status & Riwayat Laporan**
+  - [x] Dropdown 6 status konsisten pada tabel dan modal *Perbarui Status Laporan* (`Menunggu`, `Diverifikasi`, `Diteruskan`, `Dalam Penanganan`, `Selesai`, `Ditolak`).
+  - [x] Input terpisah untuk **Keterangan Publik (`public_note`)** yang dapat dilihat warga dan **Catatan Internal (`internal_note`)** khusus dokumentasi Admin RW.
+  - [x] Tampilan log riwayat status lengkap beserta nama Admin RW pengubah dan waktu perubahan.
 - [ ] **4.5 Lihat Jadwal Pengangkutan (`/admin/jadwal`)**
   - [ ] Tampilan daftar jadwal pengangkutan (hanya baca / *read-only* untuk Admin RW sesuai PRD Bagian 5.3.3).
 

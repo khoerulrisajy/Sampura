@@ -68,7 +68,7 @@ export default function LaporanDetail() {
         .from('reports')
         .select(`
           *,
-          rt_areas (id, rt_number, rw_number, area_name),
+          rw_areas (id, rw_number, area_name),
           categories (id, name),
           forwarded_profile:forwarded_by (full_name)
         `)
@@ -144,10 +144,10 @@ export default function LaporanDetail() {
     const photoUrls = images.map((img, i) => `${i + 1}. ${img.image_url}`).join('\n')
     const mapsUrl = `https://www.google.com/maps?q=${report.latitude},${report.longitude}`
 
-    return `*PENGADUAN SAMPAH - RW 05 BATAM NIRWANA*
+    return `*PENGADUAN SAMPAH - SAMPURA KOTA BATAM*
 ----------------------------------------
 *No. Laporan:* ${report.report_number}
-*Wilayah:* ${report.rt_areas?.rt_number} (${report.rt_areas?.area_name})
+*Wilayah:* ${report.rw_areas?.rw_number || 'RW'}${report.rw_areas?.area_name ? ` (${report.rw_areas.area_name})` : ''}
 *Kategori:* ${formatCategoryName(report.categories?.name)}
 *Judul:* ${report.title}
 
@@ -161,7 +161,7 @@ ${mapsUrl}
 ${report.description}
 ${photoUrls ? `\n*Foto Bukti Lapangan:*\n${photoUrls}` : ''}
 
-_Laporan ini telah diverifikasi oleh Admin RW 05 Batam Nirwana dan diteruskan untuk mohon bantuan tindak lanjut pengangkutan. Terima kasih._`
+_Laporan ini telah diverifikasi oleh Admin RW dan diteruskan untuk mohon bantuan tindak lanjut pengangkutan. Terima kasih._`
   }
 
   // Buka WhatsApp Web / App
@@ -384,7 +384,8 @@ _Laporan ini telah diverifikasi oleh Admin RW 05 Batam Nirwana dan diteruskan un
             </span>
             <span className="text-xs text-gray-300">•</span>
             <span className="text-xs font-bold text-[#064E46]">
-              {report.rt_areas?.rt_number}
+              {report.rw_areas?.rw_number || 'RW'}
+              {report.rw_areas?.area_name ? ` - ${report.rw_areas.area_name}` : ''}
             </span>
             <span className="text-xs text-gray-300">•</span>
             <span className="text-xs text-gray-500 font-medium">

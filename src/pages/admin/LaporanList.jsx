@@ -13,11 +13,14 @@ import {
 export default function LaporanList() {
   const [searchParams, setSearchParams] = useSearchParams()
   const initialStatus = searchParams.get('status') || ''
+  const initialRw = searchParams.get('rw') || ''
 
   const [reports, setReports] = useState([])
+  const [rwList, setRwList] = useState([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState(initialStatus)
+  const [rwFilter, setRwFilter] = useState(initialRw)
   const [updatingId, setUpdatingId] = useState(null)
 
   // Modal penolakan wajib alasan jika Admin memilih Ditolak dari tabel
@@ -27,22 +30,30 @@ export default function LaporanList() {
   const fetchReports = async () => {
     setLoading(true)
     try {
-      const { data, error } = await supabase
-        .from('reports')
-        .select(`
-          id,
-          report_number,
-          title,
-          address,
-          status,
-          created_at,
-          rt_areas (rt_number, area_name),
-          categories (name)
-        `)
-        .order('created_at', { ascending: false })
+      const [repRes, rwRes] = await Promise.all([
+        supabase
+          .from('reports')
+          .select(`
+            id,
+            report_number,
+            title,
+            address,
+            status,
+            rw_id,
+            created_at,
+            rw_areas (id, rw_number, area_name),
+            categories (name)
+          `)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('rw_areas')
+          .select('id, rw_number, area_name')
+          .order('rw_number'),
+      ])
 
-      if (error) throw error
-      setReports(data || [])
+      if (repRes.error) throw repRes.error
+      setReports(repRes.data || [])
+      setRwList(rwRes.data || [])
     } catch (err) {
       console.error(err)
     } finally {
@@ -55,17 +66,25 @@ export default function LaporanList() {
   }, [])
 
   useEffect(() => {
-    const paramStatus = searchParams.get('status') || ''
-    setStatusFilter(paramStatus)
+    setStatusFilter(searchParams.get('status') || '')
+    setRwFilter(searchParams.get('rw') || '')
   }, [searchParams])
+
+  const updateUrlFilters = (nextStatus, nextRw) => {
+    const params = {}
+    if (nextStatus) params.status = nextStatus
+    if (nextRw) params.rw = nextRw
+    setSearchParams(params)
+  }
 
   const handleFilterChange = (nextStatus) => {
     setStatusFilter(nextStatus)
-    if (nextStatus) {
-      setSearchParams({ status: nextStatus })
-    } else {
-      setSearchParams({})
-    }
+    updateUrlFilters(nextStatus, rwFilter)
+  }
+
+  const handleRwFilterChange = (nextRw) => {
+    setRwFilter(nextRw)
+    updateUrlFilters(statusFilter, nextRw)
   }
 
   const executeStatusUpdate = async (reportId, newStatus, reason = null) => {
@@ -121,10 +140,14 @@ export default function LaporanList() {
     }
   }
 
-  const countByStatus = (targetStatus) =>
-    reports.filter((r) => normalizeStatus(r.status) === targetStatus).length
+  const rwScopedReports = rwFilter
+    ? reports.filter((r) => r.rw_id === rwFilter)
+    : reports
 
-  const filteredReports = reports.filter((r) => {
+  const countByStatus = (targetStatus) =>
+    rwScopedReports.filter((r) => normalizeStatus(r.status) === targetStatus).length
+
+  const filteredReports = rwScopedReports.filter((r) => {
     const categoryLabel = formatCategoryName(r.categories?.name)
     const normalized = normalizeStatus(r.status)
     const query = searchQuery.trim().toLowerCase()
@@ -133,6 +156,8 @@ export default function LaporanList() {
       !query ||
       r.report_number?.toLowerCase().includes(query) ||
       r.address?.toLowerCase().includes(query) ||
+      r.rw_areas?.rw_number?.toLowerCase().includes(query) ||
+      r.rw_areas?.area_name?.toLowerCase().includes(query) ||
       categoryLabel.toLowerCase().includes(query) ||
       r.title?.toLowerCase().includes(query)
 
@@ -157,7 +182,7 @@ export default function LaporanList() {
           Laporan Masuk
         </h1>
         <p className="text-xs text-gray-500 mt-1">
-          Kelola laporan sampah masyarakat sesuai alur status resmi: Menunggu → Diverifikasi → Diteruskan → Dalam Penanganan → Selesai.
+          Kelola laporan sampah masyarakat berdasarkan wilayah RW dan alur penanganan Admin RW.
         </p>
       </div>
 
@@ -172,7 +197,7 @@ export default function LaporanList() {
               : 'bg-white border border-[#C7D8CF] text-gray-600 hover:bg-gray-50'
           }`}
         >
-          Semua Laporan ({reports.length})
+          Semua Laporan ({rwScopedReports.length})
         </button>
 
         {REPORT_STATUSES.map((st) => {
@@ -195,13 +220,13 @@ export default function LaporanList() {
         })}
       </div>
 
-      {/* Filter and Search Bar */}
+      {/* Filter and Search Bar (Pencarian + Filter Wilayah RW + Filter Status) */}
       <div className="flex flex-col sm:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
           <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            placeholder="Cari nomor laporan (LPR/SMP), lokasi, atau jenis sampah..."
+            placeholder="Cari nomor laporan (LPR/SMP), wilayah RW, lokasi, atau jenis sampah..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-11 pr-4 py-2.5 rounded-full bg-white border border-[#C7D8CF] text-xs text-gray-800 placeholder:text-gray-400 focus:outline-hidden focus:ring-2 focus:ring-[#064E46]"
@@ -209,6 +234,21 @@ export default function LaporanList() {
         </div>
 
         <div className="w-full sm:w-52">
+          <select
+            value={rwFilter}
+            onChange={(e) => handleRwFilterChange(e.target.value)}
+            className="w-full px-4 py-2.5 rounded-full bg-white border border-[#C7D8CF] text-xs font-semibold text-gray-700 focus:outline-hidden focus:ring-2 focus:ring-[#064E46]"
+          >
+            <option value="">Semua Wilayah RW</option>
+            {rwList.map((rw) => (
+              <option key={rw.id} value={rw.id}>
+                {rw.rw_number} - {rw.area_name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="w-full sm:w-48">
           <select
             value={statusFilter}
             onChange={(e) => handleFilterChange(e.target.value)}
@@ -241,6 +281,7 @@ export default function LaporanList() {
                 <tr className="bg-[#F8FAF9] border-b border-[#C7D8CF] text-gray-600 font-bold uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-4 w-12 text-center">No</th>
                   <th className="py-3 px-4">Nomor Laporan</th>
+                  <th className="py-3 px-4">Wilayah RW</th>
                   <th className="py-3 px-4">Jenis Sampah</th>
                   <th className="py-3 px-4">Lokasi</th>
                   <th className="py-3 px-4">Tanggal</th>
@@ -271,6 +312,11 @@ export default function LaporanList() {
                         >
                           {r.report_number}
                         </Link>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E7F6ED] text-[#064E46]">
+                          {r.rw_areas?.rw_number || 'RW'}
+                        </span>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">{jenis}</td>
                       <td className="py-3.5 px-4 max-w-xs truncate">{lokasi}</td>

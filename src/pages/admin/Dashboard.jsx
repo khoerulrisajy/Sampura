@@ -30,27 +30,36 @@ export default function AdminDashboard() {
     selesai: 0,
     ditolak: 0,
   })
+  const [rwSummary, setRwSummary] = useState([])
   const [recentReports, setRecentReports] = useState([])
 
   const fetchDashboardData = async () => {
     setLoading(true)
     try {
-      const { data, error } = await supabase
-        .from('reports')
-        .select(`
-          id,
-          report_number,
-          title,
-          status,
-          created_at,
-          rt_areas (rt_number),
-          categories (name)
-        `)
-        .order('created_at', { ascending: false })
+      const [repRes, rwRes] = await Promise.all([
+        supabase
+          .from('reports')
+          .select(`
+            id,
+            report_number,
+            title,
+            status,
+            rw_id,
+            created_at,
+            rw_areas (id, rw_number, area_name),
+            categories (name)
+          `)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('rw_areas')
+          .select('id, rw_number, area_name')
+          .order('rw_number'),
+      ])
 
-      if (error) throw error
+      if (repRes.error) throw repRes.error
 
-      const all = data || []
+      const all = repRes.data || []
+      const rwAreas = rwRes.data || []
       const counts = {
         total: all.length,
         menunggu: 0,
@@ -71,7 +80,13 @@ export default function AdminDashboard() {
         else if (st === 'Ditolak') counts.ditolak += 1
       }
 
+      const groupedByRw = rwAreas.map((rw) => ({
+        ...rw,
+        count: all.filter((r) => r.rw_id === rw.id).length,
+      }))
+
       setStats(counts)
+      setRwSummary(groupedByRw)
       setRecentReports(all.slice(0, 5))
     } catch (err) {
       console.error('Error fetching admin dashboard stats:', err)
@@ -136,7 +151,7 @@ export default function AdminDashboard() {
       <div className="bg-gradient-to-r from-[#064E46] to-[#0B594E] rounded-3xl p-6 sm:p-8 text-white shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <span className="text-xs uppercase font-bold tracking-wider text-emerald-300 block">
-            Portal Kelola RW 05 Batam Nirwana
+            Portal Pengelolaan Admin RW Kota Batam
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold mt-1">
             Selamat Datang, {profile?.full_name || 'Admin RW'}!
@@ -221,6 +236,41 @@ export default function AdminDashboard() {
         })}
       </div>
 
+      {/* Pengelompokan Laporan Berdasarkan Wilayah RW */}
+      {rwSummary.length > 0 && (
+        <div className="bg-white rounded-2xl border border-[#C7D8CF]/80 shadow-xs p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-[#064E46]">
+              Laporan Berdasarkan Wilayah RW
+            </h2>
+            <span className="text-[11px] text-gray-400">
+              Klik RW untuk menyaring laporan
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {rwSummary.map((rw) => (
+              <Link
+                key={rw.id}
+                to={`/admin/laporan?rw=${encodeURIComponent(rw.id)}`}
+                className="p-3 rounded-xl border border-[#C7D8CF]/70 bg-[#F8FAF9] hover:bg-[#DDF2E5]/60 hover:border-[#064E46]/40 transition-colors"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-[#064E46]">
+                    {rw.rw_number}
+                  </span>
+                  <span className="text-xs font-black px-2 py-0.5 rounded-full bg-white text-[#064E46] border border-[#C7D8CF]/70">
+                    {rw.count}
+                  </span>
+                </div>
+                <span className="text-[10px] text-[#55766B] line-clamp-1 mt-1 block">
+                  {rw.area_name}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Recent Reports Section */}
       <div className="bg-white rounded-2xl border border-[#C7D8CF]/80 shadow-xs p-6 space-y-4">
         <div className="flex items-center justify-between border-b border-gray-100 pb-3">
@@ -259,7 +309,7 @@ export default function AdminDashboard() {
                     </span>
                     <span className="text-xs text-gray-300">•</span>
                     <span className="text-xs font-semibold text-[#064E46]">
-                      {r.rt_areas?.rt_number || 'RT'}
+                      {r.rw_areas?.rw_number || 'RW'}
                     </span>
                     <span className="text-xs text-gray-300">•</span>
                     <span className="text-xs text-gray-500">

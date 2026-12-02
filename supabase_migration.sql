@@ -16,11 +16,10 @@ $$ LANGUAGE plpgsql;
 
 -- 2. PEMBUATAN 8 TABEL UTAMA (SESUAI ERD)
 
--- 2.1 Tabel rt_areas
-CREATE TABLE IF NOT EXISTS public.rt_areas (
+-- 2.1 Tabel rw_areas
+CREATE TABLE IF NOT EXISTS public.rw_areas (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  rt_number TEXT NOT NULL,
-  rw_number TEXT NOT NULL,
+  rw_number TEXT NOT NULL UNIQUE,
   area_name TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -52,7 +51,7 @@ FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
 CREATE TABLE IF NOT EXISTS public.reports (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   report_number TEXT NOT NULL UNIQUE,
-  rt_id UUID NOT NULL REFERENCES public.rt_areas(id) ON DELETE RESTRICT,
+  rw_id UUID NOT NULL REFERENCES public.rw_areas(id) ON DELETE RESTRICT,
   category_id UUID NOT NULL REFERENCES public.categories(id) ON DELETE RESTRICT,
   reporter_name TEXT,
   reporter_phone TEXT,
@@ -139,6 +138,7 @@ CREATE TABLE IF NOT EXISTS public.report_status_history (
 -- 2.8 Tabel collection_schedules
 CREATE TABLE IF NOT EXISTS public.collection_schedules (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  rw_id UUID REFERENCES public.rw_areas(id) ON DELETE SET NULL,
   area TEXT NOT NULL,
   day TEXT NOT NULL,
   start_time TIME NOT NULL,
@@ -158,12 +158,13 @@ FOR EACH ROW EXECUTE FUNCTION public.handle_updated_at();
 -- 3. INDEXING UNTUK OPTIMASI PERFORMA QUERY
 CREATE INDEX IF NOT EXISTS idx_reports_report_number ON public.reports(report_number);
 CREATE INDEX IF NOT EXISTS idx_reports_status ON public.reports(status);
-CREATE INDEX IF NOT EXISTS idx_reports_rt_id ON public.reports(rt_id);
+CREATE INDEX IF NOT EXISTS idx_reports_rw_id ON public.reports(rw_id);
 CREATE INDEX IF NOT EXISTS idx_reports_category_id ON public.reports(category_id);
 CREATE INDEX IF NOT EXISTS idx_reports_created_at ON public.reports(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_report_images_report_id ON public.report_images(report_id);
 CREATE INDEX IF NOT EXISTS idx_report_history_report_id ON public.report_status_history(report_id, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_schedules_is_active ON public.collection_schedules(is_active);
+CREATE INDEX IF NOT EXISTS idx_schedules_rw_id ON public.collection_schedules(rw_id);
 
 -- 4. KEBIJAKAN KEAMANAN ROW LEVEL SECURITY (RLS)
 
@@ -172,7 +173,7 @@ RETURNS TEXT AS $$
   SELECT role FROM public.profiles WHERE id = auth.uid();
 $$ LANGUAGE sql SECURITY DEFINER STABLE;
 
-ALTER TABLE public.rt_areas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rw_areas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reports ENABLE ROW LEVEL SECURITY;
@@ -181,15 +182,15 @@ ALTER TABLE public.report_access_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.report_status_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.collection_schedules ENABLE ROW LEVEL SECURITY;
 
--- 4.1 RLS rt_areas
-DROP POLICY IF EXISTS "Publik dapat melihat daftar RT" ON public.rt_areas;
-CREATE POLICY "Publik dapat melihat daftar RT"
-  ON public.rt_areas FOR SELECT
+-- 4.1 RLS rw_areas
+DROP POLICY IF EXISTS "Publik dapat melihat daftar RW" ON public.rw_areas;
+CREATE POLICY "Publik dapat melihat daftar RW"
+  ON public.rw_areas FOR SELECT
   USING (true);
 
-DROP POLICY IF EXISTS "Admin RW dapat mengelola RT" ON public.rt_areas;
-CREATE POLICY "Admin RW dapat mengelola RT"
-  ON public.rt_areas FOR ALL
+DROP POLICY IF EXISTS "Admin RW dapat mengelola RW" ON public.rw_areas;
+CREATE POLICY "Admin RW dapat mengelola RW"
+  ON public.rw_areas FOR ALL
   TO authenticated
   USING (public.get_my_role() = 'admin_rw')
   WITH CHECK (public.get_my_role() = 'admin_rw');
@@ -291,7 +292,7 @@ CREATE POLICY "Petugas Kebersihan dapat menghapus jadwal"
 
 -- 5.1 submit_public_report
 CREATE OR REPLACE FUNCTION public.submit_public_report(
-  p_rt_id UUID,
+  p_rw_id UUID,
   p_category_id UUID,
   p_title TEXT,
   p_description TEXT,
@@ -325,10 +326,10 @@ BEGIN
   v_access_code := upper(substr(replace(encode(gen_random_bytes(6), 'base64'), '/', 'X'), 1, 6));
 
   INSERT INTO public.reports (
-    report_number, rt_id, category_id, reporter_name, reporter_phone,
+    report_number, rw_id, category_id, reporter_name, reporter_phone,
     title, description, address, latitude, longitude, status
   ) VALUES (
-    v_report_number, p_rt_id, p_category_id, nullif(trim(p_reporter_name), ''), nullif(trim(p_reporter_phone), ''),
+    v_report_number, p_rw_id, p_category_id, nullif(trim(p_reporter_name), ''), nullif(trim(p_reporter_phone), ''),
     trim(p_title), trim(p_description), trim(p_address), p_latitude, p_longitude, 'Menunggu'
   ) RETURNING id INTO v_report_id;
 
@@ -387,12 +388,12 @@ BEGIN
     r.latitude, r.longitude, r.status, r.rejection_reason,
     r.created_at, r.updated_at,
     c.name AS category_name,
-    rt.rt_number, rt.rw_number, rt.area_name,
+    rw.rw_number, rw.area_name,
     rat.token_hash
   INTO v_report
   FROM public.reports r
   JOIN public.categories c ON c.id = r.category_id
-  JOIN public.rt_areas rt ON rt.id = r.rt_id
+  JOIN public.rw_areas rw ON rw.id = r.rw_id
   LEFT JOIN public.report_access_tokens rat ON rat.report_id = r.id
   WHERE upper(trim(r.report_number)) = v_clean_number;
 
@@ -432,7 +433,6 @@ BEGIN
     'report_number', v_report.report_number,
     'title', v_report.title,
     'category_name', v_report.category_name,
-    'rt_number', v_report.rt_number,
     'rw_number', v_report.rw_number,
     'area_name', v_report.area_name,
     'description', v_report.description,
@@ -536,13 +536,15 @@ CREATE POLICY "Foto laporan dapat dilihat"
   ON storage.objects FOR SELECT
   USING (bucket_id = 'report-images');
 
--- 7. SEED DATA AWAL (WILAYAH RT & KATEGORI SAMPAH)
-INSERT INTO public.rt_areas (rt_number, rw_number, area_name) VALUES
-  ('RT 01', 'RW 05', 'Blok A - Perumahan Batam Nirwana'),
-  ('RT 02', 'RW 05', 'Blok B - Perumahan Batam Nirwana'),
-  ('RT 03', 'RW 05', 'Blok C - Area Taman & Fasilitas Umum'),
-  ('RT 04', 'RW 05', 'Blok D - Jalan Utama & Ruko')
-ON CONFLICT DO NOTHING;
+-- 7. SEED DATA AWAL (DATA DUMMY WILAYAH RW & KATEGORI SAMPAH)
+INSERT INTO public.rw_areas (rw_number, area_name) VALUES
+  ('RW 01', 'Taman Sari & Taman Sari Hijau'),
+  ('RW 02', 'Tiban Harmoni & Tiban Palem'),
+  ('RW 03', 'Tiban Housing & New Tiban Housing'),
+  ('RW 04', 'Villa Alam Lestari & Delta Villa'),
+  ('RW 05', 'Mutiara View & Tiban Impian'),
+  ('RW 06', 'Glory Royal Residence & Tiban Bukit Asri')
+ON CONFLICT (rw_number) DO NOTHING;
 
 INSERT INTO public.categories (name, description, is_active) VALUES
   ('Sampah Menumpuk', 'Tumpukan sampah rumah tangga atau plastik yang melebihi kapasitas tempat sampah.', true),
