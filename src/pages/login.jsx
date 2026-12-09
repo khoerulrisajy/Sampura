@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
@@ -16,10 +16,39 @@ export default function Login() {
   const [successMsg, setSuccessMsg] = useState(null)
   const navigate = useNavigate()
 
+  // Jika user sudah login sebagai Admin/Petugas, langsung arahkan ke dashboard
+  useEffect(() => {
+    let active = true
+    const checkExistingSession = async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+      if (!session || !active) return
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', session.user.id)
+        .maybeSingle()
+
+      if (!active) return
+      if (profile?.role === 'petugas_kebersihan') {
+        navigate('/petugas/dashboard', { replace: true })
+      } else if (profile?.role === 'admin_rw') {
+        navigate('/admin/laporan', { replace: true })
+      }
+    }
+    checkExistingSession()
+    return () => {
+      active = false
+    }
+  }, [navigate])
+
   const handleLogin = async (e) => {
     e.preventDefault()
     setLoading(true)
     setErrorMsg(null)
+    setSuccessMsg(null)
 
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -30,18 +59,36 @@ export default function Login() {
       if (error) throw error
 
       // Ambil role akun dari profiles
-      const { data: profile } = await supabase
+      let { data: profile } = await supabase
         .from('profiles')
         .select('role')
         .eq('id', data.user.id)
-        .single()
+        .maybeSingle()
+
+      // Pastikan profil tersedia jika belum dibuat oleh trigger
+      if (!profile) {
+        const fallbackName =
+          data.user.user_metadata?.full_name ||
+          data.user.email?.split('@')[0] ||
+          'Admin Sampura'
+        const { data: created } = await supabase
+          .from('profiles')
+          .upsert({
+            id: data.user.id,
+            full_name: fallbackName,
+            role: 'admin_rw',
+          })
+          .select('role')
+          .maybeSingle()
+        profile = created
+      }
 
       if (profile?.role === 'admin_rw') {
-        navigate('/admin/laporan')
+        navigate('/admin/laporan', { replace: true })
       } else if (profile?.role === 'petugas_kebersihan') {
-        navigate('/petugas/dashboard')
+        navigate('/petugas/dashboard', { replace: true })
       } else {
-        navigate('/admin/laporan')
+        setErrorMsg('Akun Anda belum memiliki hak akses Admin RW. Hubungi pengelola sistem.')
       }
     } catch (err) {
       console.error(err)
@@ -55,24 +102,34 @@ export default function Login() {
     e.preventDefault()
     setLoading(true)
     setErrorMsg(null)
+    setSuccessMsg(null)
 
     try {
+      const displayName = fullName.trim() || email.trim().split('@')[0] || 'Admin Sampura'
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
+        options: {
+          data: { full_name: displayName },
+          emailRedirectTo: `${window.location.origin}/login`,
+        },
       })
 
       if (error) throw error
 
-      if (data.user) {
+      if (data.session && data.user) {
         await supabase.from('profiles').upsert({
           id: data.user.id,
-          full_name: fullName.trim() || 'Admin Sampura',
+          full_name: displayName,
           role: 'admin_rw',
         })
+        navigate('/admin/laporan', { replace: true })
+        return
       }
 
-      setSuccessMsg('Pendaftaran berhasil! Silakan masuk dengan akun Anda.')
+      setSuccessMsg(
+        'Pendaftaran berhasil! Jika diminta, silakan konfirmasi email Anda terlebih dahulu lalu masuk dengan akun tersebut.'
+      )
       setIsRegisterMode(false)
     } catch (err) {
       console.error(err)
