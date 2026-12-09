@@ -136,14 +136,16 @@ export default function AdminLayout() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Topbar Header */}
         <header className="h-20 bg-white border-b border-[#C7D8CF]/60 px-6 sm:px-10 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link to="/" className="text-gray-400 hover:text-gray-600 transition-colors" title="Kembali ke Beranda">
-              <ArrowLeft className="w-5 h-5" />
-            </Link>
-            <span className="text-xs font-bold text-[#064E46] uppercase tracking-wider hidden sm:inline">
+          <Link
+            to="/admin/dashboard"
+            className="inline-flex items-center gap-2.5 text-[#064E46] hover:text-[#0B594E] transition-colors group"
+            title="Buka Ringkasan Admin RW"
+          >
+            <ArrowLeft className="w-5 h-5 text-gray-400 group-hover:text-[#064E46] transition-colors" />
+            <span className="text-xs font-bold uppercase tracking-wider">
               Portal Admin RW
             </span>
-          </div>
+          </Link>
 
           {/* Right: Bell & Profile Avatar (Sesuai Page 9) */}
           <div className="flex items-center gap-4">
